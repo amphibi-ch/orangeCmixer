@@ -9,6 +9,7 @@ import {
   FAILURE_TITLES,
   OVEREXPOSED_COMMENTS,
   OVEREXPOSED_TITLES,
+  FAILURE_EVENT_COMMENTS,
   EXTRA_JABS,
   BYSTANDER_COMMENTS,
   FAILURE_REPLY_THREADS_BY_RESULT,
@@ -20,7 +21,7 @@ import {
   USERNAMES,
   LIKES_RANGE,
 } from '../data/comments';
-import type { DialogueThread } from '../data/comments';
+import type { DialogueThread, FailureEvent } from '../data/comments';
 
 export interface PhotoState {
   light: number; // 灯光方向 -1..1
@@ -38,11 +39,19 @@ export const DEFAULT_PHOTO: PhotoState = {
 export type PhotoControls = PhotoState;
 
 export type CommentKind = 'main' | 'extra' | 'photo' | 'bystander';
+export type CommentEvent =
+  | ResultType
+  | FailureEvent
+  | 'generic_extra'
+  | 'generic_bystander'
+  | 'photo_overexposed'
+  | 'success_side';
 
 export interface PostComment {
   username: string;
   text: string;
   kind: CommentKind;
+  event: CommentEvent;
   reply?: {
     username: string;
     text: string;
@@ -81,51 +90,143 @@ const shuffle = <T,>(arr: T[]): T[] => {
 interface CommentDraft {
   text: string;
   kind: CommentKind;
+  event: CommentEvent;
   reply?: string;
 }
 
+export const detectFailureEvents = (recipe: Recipe, ev: Evaluation): FailureEvent[] => {
+  const events: FailureEvent[] = [];
+  const liquidTotal =
+    recipe.orangeJuice + recipe.espresso + recipe.syrup + recipe.water + recipe.sparkling;
+
+  if (recipe.stirred) events.push('stirred_mud');
+  if (recipe.pourSpeed === 'violent') events.push('violent_pour');
+  if (recipe.ice < 20) events.push('no_ice');
+  if (recipe.iceType === 'crushed' && recipe.ice >= 60) events.push('crushed_ice_melt');
+  if (recipe.ice >= 90) events.push('ice_overload');
+  if (liquidTotal > 360) events.push('overflow');
+  if (liquidTotal > 0 && liquidTotal < 80) events.push('underfilled');
+  if (recipe.water >= 80 || ev.dilution > 45) events.push('waterlogged');
+  if (recipe.sparkling > 120) events.push('soda_volcano');
+  if (recipe.pulp === 'lots') events.push('pulp_heavy');
+  if (recipe.roast === 'dark' && recipe.extraction === 'over') events.push('burnt_overextract');
+  if (recipe.syrup > 15) events.push('syrup_dominant');
+  if (
+    recipe.orangeType === 'sour' &&
+    recipe.roast === 'light' &&
+    recipe.syrup < 3
+  ) events.push('acid_clash');
+  if (recipe.espresso > 65 || (recipe.orangeJuice > 0 && recipe.espresso / recipe.orangeJuice > 0.7)) {
+    events.push('coffee_dominant');
+  }
+  if (recipe.orangeJuice > 200 || (recipe.orangeJuice > 150 && recipe.espresso < 20)) {
+    events.push('orange_dominant');
+  }
+  if (recipe.espresso <= 5 && recipe.orangeJuice > 50) events.push('no_coffee');
+  if (recipe.orangeJuice <= 20 && recipe.espresso > 15) events.push('no_orange');
+  if (ev.layerScore >= 70 && ev.flavorScore < 50) events.push('beauty_trap');
+
+  return events;
+};
+
+const FAILURE_EVENT_PRIORITY: FailureEvent[] = [
+  'overflow',
+  'soda_volcano',
+  'stirred_mud',
+  'violent_pour',
+  'burnt_overextract',
+  'syrup_dominant',
+  'acid_clash',
+  'coffee_dominant',
+  'orange_dominant',
+  'no_coffee',
+  'no_orange',
+  'waterlogged',
+  'pulp_heavy',
+  'no_ice',
+  'ice_overload',
+  'crushed_ice_melt',
+  'underfilled',
+  'beauty_trap',
+];
+
 const buildComments = (
-  result: ResultType,
+  ev: Evaluation,
   photoIssue: Post['photoIssue'],
+  recipe: Recipe,
 ): PostComment[] => {
+  const result = ev.result;
   const target = 5 + Math.floor(Math.random() * 4); // 5–8 个一级评论
   const drafts: CommentDraft[] = [];
   const used = new Set<string>();
 
-  const addStrings = (pool: string[], count: number, kind: CommentKind) => {
+  const addStrings = (
+    pool: string[],
+    count: number,
+    kind: CommentKind,
+    event: CommentEvent,
+  ) => {
     const available = pool.filter((text) => !used.has(text));
     pick(available, count).forEach((text) => {
       used.add(text);
-      drafts.push({ text, kind });
+      drafts.push({ text, kind, event });
     });
   };
 
-  const addThread = (pool: DialogueThread[], kind: CommentKind) => {
+  const addThread = (
+    pool: DialogueThread[],
+    kind: CommentKind,
+    event: CommentEvent,
+  ) => {
     const available = pool.filter(({ text }) => !used.has(text));
     const thread = pick(available, 1)[0];
     if (!thread) return;
     used.add(thread.text);
-    drafts.push({ text: thread.text, reply: thread.reply, kind });
+    drafts.push({ text: thread.text, reply: thread.reply, kind, event });
   };
 
   if (photoIssue) {
-    addStrings(OVEREXPOSED_COMMENTS, 3, 'photo');
-    addStrings(PHOTO_BYSTANDER_COMMENTS, 1, 'bystander');
-    if (Math.random() < 0.72) addThread(PHOTO_REPLY_THREADS, 'photo');
-    addStrings(OVEREXPOSED_COMMENTS, target - drafts.length, 'photo');
+    addStrings(OVEREXPOSED_COMMENTS, 3, 'photo', 'photo_overexposed');
+    addStrings(PHOTO_BYSTANDER_COMMENTS, 1, 'bystander', 'photo_overexposed');
+    if (Math.random() < 0.72) {
+      addThread(PHOTO_REPLY_THREADS, 'photo', 'photo_overexposed');
+    }
+    addStrings(
+      OVEREXPOSED_COMMENTS,
+      target - drafts.length,
+      'photo',
+      'photo_overexposed',
+    );
   } else if (result === 'success') {
-    addStrings(SUCCESS_COMMENTS, 3, 'main');
-    addStrings(SUCCESS_SIDE_COMMENTS, 1, 'bystander');
-    if (Math.random() < 0.52) addThread(SUCCESS_REPLY_THREADS, 'bystander');
-    addStrings(SUCCESS_COMMENTS, target - drafts.length, 'main');
+    addStrings(SUCCESS_COMMENTS, 3, 'main', 'success');
+    addStrings(SUCCESS_SIDE_COMMENTS, 1, 'bystander', 'success_side');
+    if (Math.random() < 0.52) addThread(SUCCESS_REPLY_THREADS, 'bystander', 'success_side');
+    addStrings(SUCCESS_COMMENTS, target - drafts.length, 'main', 'success');
   } else {
-    addStrings(FAILURE_COMMENTS[result], 2, 'main');
-    addStrings(EXTRA_JABS, 1, 'extra');
-    addStrings(BYSTANDER_COMMENTS, 1, 'bystander');
-    // 每杯最多一组逆风楼中楼；出现频率够被发现，但不会抢走主事故。
-    if (Math.random() < 0.68) addThread(FAILURE_REPLY_THREADS_BY_RESULT[result], 'bystander');
-    addStrings(FAILURE_COMMENTS[result], target - drafts.length, 'main');
-    addStrings(EXTRA_JABS, target - drafts.length, 'extra');
+    const failureEvents = detectFailureEvents(recipe, ev).sort(
+      (a, b) => FAILURE_EVENT_PRIORITY.indexOf(a) - FAILURE_EVENT_PRIORITY.indexOf(b),
+    );
+    const selectedEvents = failureEvents.slice(0, 2);
+
+    selectedEvents.forEach((event) => {
+      addStrings(FAILURE_EVENT_COMMENTS[event], 1, 'main', event);
+    });
+    if (drafts.length < 2 && failureEvents.length > 0) {
+      const event = failureEvents[0];
+      addStrings(FAILURE_EVENT_COMMENTS[event], 2 - drafts.length, 'main', event);
+    }
+    addStrings(FAILURE_COMMENTS[result], Math.max(1, 3 - drafts.length), 'main', result);
+    addStrings(EXTRA_JABS, 1, 'extra', 'generic_extra');
+
+    // 第五个位置在普通路人和逆风楼中楼之间二选一，避免回复链挤掉主事故。
+    if (Math.random() < 0.68) {
+      addThread(FAILURE_REPLY_THREADS_BY_RESULT[result], 'bystander', result);
+    } else {
+      addStrings(BYSTANDER_COMMENTS, 1, 'bystander', 'generic_bystander');
+    }
+
+    addStrings(FAILURE_COMMENTS[result], target - drafts.length, 'main', result);
+    addStrings(EXTRA_JABS, target - drafts.length, 'extra', 'generic_extra');
   }
 
   const selected = shuffle(drafts).slice(0, target);
@@ -138,6 +239,7 @@ const buildComments = (
       username,
       text: draft.text,
       kind: draft.kind,
+      event: draft.event,
       reply: draft.reply
         ? {
             username: replyAuthorPool[Math.floor(Math.random() * replyAuthorPool.length)],
@@ -254,7 +356,7 @@ export const useStore = create<Store>((set, get) => ({
     const s = get();
     const ev = s.evaluation;
     const photoIssue = s.photo.exposure >= 1.55 ? 'overexposed' : null;
-    const comments = buildComments(ev.result, photoIssue);
+    const comments = buildComments(ev, photoIssue, s.recipe);
     const titles = photoIssue
       ? OVEREXPOSED_TITLES
       : ev.result === 'success'
