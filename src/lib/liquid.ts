@@ -111,19 +111,29 @@ export function buildLiquidModel(recipe: Recipe, ev: Evaluation): LiquidModel {
   return { totalMl, orangeMl, coffeeMl, orangeH, coffeeH, gradH, orange, coffee, muddy, opacity, pigment, dilute, overflowMl };
 }
 
-/** 把 canvas 裁成 4:5 竖版并导出 dataURL */
-export function capture45(source: HTMLCanvasElement, quality = 0.92, exposure = 1): string {
-  const sw = source.width;
-  const sh = source.height;
+/** 已绘制舞台区域（设备像素）；缺省时退回整幅 canvas */
+export interface CaptureRegion {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** 把 canvas 裁成 4:5 竖版并导出 dataURL；以杯为中心，在已绘制区域内取景，避免 letterbox 黑边 */
+export function capture45(source: HTMLCanvasElement, quality = 0.92, exposure = 1, region?: CaptureRegion): string {
+  const rw = region && region.w > 0 ? region.w : source.width;
+  const rh = region && region.h > 0 ? region.h : source.height;
+  const rx = region && region.w > 0 ? region.x : 0;
+  const ry = region && region.h > 0 ? region.y : 0;
   const targetRatio = 4 / 5;
-  let cw = sw;
+  let cw = rw;
   let ch = Math.round(cw / targetRatio);
-  if (ch > sh) {
-    ch = sh;
+  if (ch > rh) {
+    ch = rh;
     cw = Math.round(ch * targetRatio);
   }
-  const sx = Math.round((sw - cw) / 2);
-  const sy = Math.round((sh - ch) / 2);
+  const sx = Math.round(rx + (rw - cw) / 2);
+  const sy = Math.round(ry + (rh - ch) / 2);
   const out = document.createElement('canvas');
   out.width = 800;
   out.height = 1000;

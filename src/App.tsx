@@ -18,19 +18,23 @@ export default function App() {
     return () => clearTimeout(t);
   }, [phase, reduced]);
 
-  const showStage = phase !== 'posting' && phase !== 'comments' && phase !== 'remix';
+  const inSns = phase === 'posting' || phase === 'comments' || phase === 'remix';
+  const showStage = !inSns;
 
   return (
     <div className={`app ${reduced ? 'reduced' : ''}`}>
-      <header className="topbar">
-        <div className="brand">
-          <h1>C-MIX STUDIO</h1>
-          <span className="sub">橙C美式调配器 · Orange C Americano Atelier</span>
-        </div>
-        <button className="mute" onClick={() => useStore.getState().toggleMute()} title={muted ? '取消静音' : '静音'}>
-          {muted ? '🔇 MUTED' : '🔊 SOUND'}
-        </button>
-      </header>
+      {/* 发帖页有 C-GRAM 自己的品牌头，全局顶栏让位，避免双品牌头 */}
+      {!inSns && (
+        <header className="topbar">
+          <div className="brand">
+            <h1>C-MIX STUDIO</h1>
+            <span className="sub">橙C美式调配器 · Orange C Americano Atelier</span>
+          </div>
+          <button className="mute" onClick={() => useStore.getState().toggleMute()} title={muted ? '取消静音' : '静音'}>
+            {muted ? '🔇 MUTED' : '🔊 SOUND'}
+          </button>
+        </header>
+      )}
 
       <main className="stage">
         {showStage && <Stage2D />}
@@ -49,11 +53,13 @@ export default function App() {
         <SNSPost />
       </main>
 
-      <footer className="dock">
-        {phase === 'mixing' && <MixingUI />}
-        {phase === 'serving' && <div className="serving-note">SERVING… 准备拍照。</div>}
-        {phase === 'photo' && <PhotoUI />}
-      </footer>
+      {!inSns && (
+        <footer className="dock">
+          {phase === 'mixing' && <MixingUI />}
+          {phase === 'serving' && <div className="serving-note">SERVING… 准备拍照。</div>}
+          {phase === 'photo' && <PhotoUI />}
+        </footer>
+      )}
 
       <div className="grain" aria-hidden />
       <div className="vignette" aria-hidden />

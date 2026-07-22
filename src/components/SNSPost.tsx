@@ -52,39 +52,41 @@ export default function SNSPost() {
       </div>
 
       <article className="sns-card">
-        <header className="sns-user">
-          <span className="avatar">{post.username[1]?.toUpperCase()}</span>
-          <div>
-            <b>{post.username}</b>
-            <small>· just now · C-MIX STUDIO</small>
-          </div>
-          <span className={`result-badge ${!photoFailed && ev.success ? 'ok' : 'bad'}`}>
-            {photoFailed ? 'HIGHLIGHTS BLOWN' : RESULT_LABEL[ev.result]}
-          </span>
-        </header>
-
         <div className="sns-photo-wrap">
           <img src={post.photo} alt="我的橙C美式" className="sns-photo" />
         </div>
 
-        <div className="sns-meta">
-          <span className="likes">♥ {post.likes.toLocaleString()} likes</span>
-          <p className="sns-title">{post.title}</p>
-          <p className="sns-recipe">{summary.join(' · ')}</p>
-        </div>
+        <div className="sns-side">
+          <header className="sns-user">
+            <span className="avatar">{post.username[1]?.toUpperCase()}</span>
+            <div>
+              <b>{post.username}</b>
+              <small>· just now · C-MIX STUDIO</small>
+            </div>
+            <span className={`result-badge ${!photoFailed && ev.success ? 'ok' : 'bad'}`}>
+              {photoFailed ? 'HIGHLIGHTS BLOWN' : RESULT_LABEL[ev.result]}
+            </span>
+          </header>
 
-        <div className="sns-comments">
-          {post.comments.slice(0, visible).map((c, i) => (
-            <p key={i} className="comment">
-              <b>{['@citrus.watcher', '@icecoldtake', '@layer.police', '@oatmilkheiress', '@deco.snob', '@espresso.depp', '@glass.half.hung', '@tangy.tanya'][i % 8]}</b> {c}
-            </p>
-          ))}
-          {visible < post.comments.length && <p className="comment typing">typing…</p>}
-        </div>
+          <div className="sns-meta">
+            <span className="likes">♥ {post.likes.toLocaleString()} likes</span>
+            <p className="sns-title">{post.title}</p>
+            <p className="sns-recipe">{summary.join(' · ')}</p>
+          </div>
 
-        <button className="btn remix" onClick={() => { remix(); setTimeout(finishRemix, 650); }}>
-          ↺ REMIX 再调一杯
-        </button>
+          <div className="sns-comments">
+            {post.comments.slice(0, visible).map((c, i) => (
+              <p key={i} className="comment">
+                <b>{['@citrus.watcher', '@icecoldtake', '@layer.police', '@oatmilkheiress', '@deco.snob', '@espresso.depp', '@glass.half.hung', '@tangy.tanya'][i % 8]}</b> {c}
+              </p>
+            ))}
+            {visible < post.comments.length && <p className="comment typing">typing…</p>}
+          </div>
+
+          <button className="btn remix" onClick={() => { remix(); setTimeout(finishRemix, 650); }}>
+            ↺ REMIX 再调一杯
+          </button>
+        </div>
       </article>
     </div>
   );

@@ -1,6 +1,6 @@
 import { useStore } from '../state/store';
 
-const BG_SWATCHES = ['#101a46', '#29469b', '#4b2838', '#70784e', '#ede6da'];
+const BG_SWATCHES = ['#2a1608', '#59351d', '#7a5a38', '#8c7b52', '#f0e4d0'];
 
 export default function PhotoUI() {
   const photo = useStore((s) => s.photo);
@@ -9,6 +9,10 @@ export default function PhotoUI() {
 
   return (
     <div className="photo-ui photo-ui-simple">
+      <button className="back-link" onClick={() => useStore.setState({ phase: 'mixing', locked: false })}>
+        ← 回去重调
+      </button>
+
       <div className="photo-sliders photo-sliders-simple">
         <label>
           <span>灯光 LIGHT</span>
@@ -33,9 +37,6 @@ export default function PhotoUI() {
             />
           ))}
         </div>
-        <button className="btn ghost small" onClick={() => useStore.setState({ phase: 'mixing', locked: false })}>
-          ← 回去重调
-        </button>
       </div>
 
       <button className="btn serve big" disabled={locked} onClick={startShutter}>

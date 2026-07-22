@@ -21,6 +21,8 @@ export interface Snap {
   photo: PhotoState;
   quality: number; // 0.5 低性能降档
   reduced: boolean;
+  viewPadX?: number; // 画布比舞台宽时，两侧需延展绘制的前景/背景余量（舞台坐标 px）
+  viewPadY?: number; // 纵向同理
 }
 
 interface Blot {
@@ -509,48 +511,51 @@ export function createEngine(): Engine {
     const { model, recipe, photo } = snap;
     const inPhoto = snap.phase === 'serving' || snap.phase === 'photo' || snap.phase === 'shutter';
 
-    // —— 深钴蓝摄影棚：让橙色液体成为唯一暖色主角 ——
+    // —— 暖调摄影棚：深棕黑底衬出橙色液体 ——
+    // 背景/桌面按 viewPad 延展到画布边缘，避免宽屏两侧露出未绘制的平色带
+    const padX = snap.viewPadX ?? 0;
+    const padY = snap.viewPadY ?? 0;
     if (inPhoto) {
       ctx.fillStyle = photo.bg;
-      ctx.fillRect(0, 0, STAGE.W, STAGE.H);
+      ctx.fillRect(-padX, -padY, STAGE.W + padX * 2, STAGE.H + padY * 2);
       const vg = ctx.createRadialGradient(CX, 300, 45, CX, 330, 620);
-      vg.addColorStop(0, 'rgba(120,164,255,0.22)');
-      vg.addColorStop(0.5, 'rgba(45,70,150,0.10)');
-      vg.addColorStop(1, 'rgba(3,5,16,0.38)');
+      vg.addColorStop(0, 'rgba(255,196,140,0.20)');
+      vg.addColorStop(0.5, 'rgba(150,88,40,0.10)');
+      vg.addColorStop(1, 'rgba(10,5,2,0.40)');
       ctx.fillStyle = vg;
-      ctx.fillRect(0, 0, STAGE.W, STAGE.H);
+      ctx.fillRect(-padX, -padY, STAGE.W + padX * 2, STAGE.H + padY * 2);
     } else {
-      ctx.fillStyle = '#071229';
-      ctx.fillRect(0, 0, STAGE.W, STAGE.H);
+      ctx.fillStyle = '#160b04';
+      ctx.fillRect(-padX, -padY, STAGE.W + padX * 2, STAGE.H + padY * 2);
       const halo = ctx.createRadialGradient(CX, 320, 18, CX, 350, 510);
-      halo.addColorStop(0, 'rgba(73,111,219,0.40)');
-      halo.addColorStop(0.48, 'rgba(29,59,139,0.23)');
-      halo.addColorStop(1, 'rgba(7,18,41,0)');
+      halo.addColorStop(0, 'rgba(255,140,64,0.28)');
+      halo.addColorStop(0.48, 'rgba(150,72,24,0.20)');
+      halo.addColorStop(1, 'rgba(22,11,4,0)');
       ctx.fillStyle = halo;
-      ctx.fillRect(0, 0, STAGE.W, STAGE.H);
+      ctx.fillRect(-padX, -padY, STAGE.W + padX * 2, STAGE.H + padY * 2);
     }
 
     // —— 桌面（含视差位移） ——
     ctx.save();
     ctx.translate(0, compCur.tableDy * 0.4);
     const tg = ctx.createLinearGradient(0, TABLE_Y, 0, STAGE.H);
-    tg.addColorStop(0, inPhoto ? 'rgba(5,10,22,0.42)' : '#111d3b');
-    tg.addColorStop(0.25, inPhoto ? 'rgba(4,8,18,0.58)' : '#0b142b');
-    tg.addColorStop(1, inPhoto ? 'rgba(2,5,12,0.78)' : '#050a16');
+    tg.addColorStop(0, inPhoto ? 'rgba(14,7,3,0.42)' : '#241307');
+    tg.addColorStop(0.25, inPhoto ? 'rgba(11,5,2,0.58)' : '#1a0d05');
+    tg.addColorStop(1, inPhoto ? 'rgba(6,3,1,0.78)' : '#0e0602');
     ctx.fillStyle = tg;
-    ctx.fillRect(0, TABLE_Y, STAGE.W, STAGE.H - TABLE_Y);
-    ctx.fillStyle = 'rgba(164,194,255,0.16)';
-    ctx.fillRect(0, TABLE_Y, STAGE.W, 1);
+    ctx.fillRect(-padX, TABLE_Y, STAGE.W + padX * 2, STAGE.H - TABLE_Y + padY);
+    ctx.fillStyle = 'rgba(255,196,148,0.15)';
+    ctx.fillRect(-padX, TABLE_Y, STAGE.W + padX * 2, 1);
     // 杯底环境影与紧贴接触影共同建立重量。
     const sh = ctx.createRadialGradient(CX + compCur.ox * 0.5, BASE_Y + 5, 5, CX + compCur.ox * 0.5, BASE_Y + 5, 112);
-    sh.addColorStop(0, 'rgba(0,2,10,0.68)');
-    sh.addColorStop(0.42, 'rgba(25,47,118,0.16)');
-    sh.addColorStop(1, 'rgba(0,2,10,0)');
+    sh.addColorStop(0, 'rgba(2,1,0,0.68)');
+    sh.addColorStop(0.42, 'rgba(96,48,16,0.16)');
+    sh.addColorStop(1, 'rgba(2,1,0,0)');
     ctx.fillStyle = sh;
     ctx.beginPath();
     ctx.ellipse(CX + compCur.ox * 0.5, BASE_Y + 6, 112, 13, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = 'rgba(0,1,7,0.62)';
+    ctx.fillStyle = 'rgba(2,1,0,0.62)';
     ctx.beginPath();
     ctx.ellipse(CX + compCur.ox * 0.5, BASE_Y + 2, BOT_RX * 0.66, 3.6, 0, 0, Math.PI * 2);
     ctx.fill();

@@ -22,7 +22,7 @@ export interface PhotoState {
 export const DEFAULT_PHOTO: PhotoState = {
   light: -0.4,
   exposure: 1,
-  bg: '#101a46',
+  bg: '#2a1608',
 };
 
 /** @deprecated 兼容旧引用 */
