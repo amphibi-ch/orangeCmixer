@@ -82,6 +82,9 @@ export function createEngine(): Engine {
   let spill = 0;
   let lastStirred = false;
   let stirImpulse = 0;
+  // 摄影棚顶光入场记时：-1 表示顶光尚未打下
+  let photoEnterAt = -1;
+  let lastPhase: Phase | null = null;
   const compCur: CompCur = { rimRy: 2.5, surfRy: 1.5, rot: 0, shiftY: 0, tableDy: 0, zoom: 1, ox: 0, oy: 0, tilt: 0 };
 
   /* ---------------- 液面 ---------------- */
@@ -107,6 +110,11 @@ export function createEngine(): Engine {
     t += dt;
     const { model, recipe } = snap;
     const q = snap.quality;
+
+    // 顶光入场编舞记时：仅在跨入 photo 的瞬间触发一次；离开摄影棚即复位
+    if (snap.phase === 'photo' && lastPhase !== 'photo') photoEnterAt = t;
+    if (snap.phase === 'mixing' || snap.phase === 'serving') photoEnterAt = -1;
+    lastPhase = snap.phase;
 
     // 搅拌只在切换瞬间注入一次动量；状态保持期间不会永远旋转。
     if (recipe.stirred && !lastStirred) stirImpulse = snap.reduced ? 0 : 2.8;
@@ -826,6 +834,98 @@ export function createEngine(): Engine {
     }
 
     ctx.restore(); // 杯体组变换
+
+    // —— 摄影棚顶光：进入 photo 时打灯，shutter 期间保持灯位 ——
+    if (snap.phase === 'photo' || snap.phase === 'shutter') {
+      drawSpotlight(ctx, snap, padX, padY);
+    }
+  }
+
+  /* ---------------- 摄影棚顶光（入场编舞 + 常驻光位） ----------------
+   * 编舞（约 1.05s，只播一次）：全场压暗 0.12s → 暖白顶光锥自舞台上沿外打下，
+   * 光池在桌面摊开，四角 vignette 同步收暗，灯亮瞬间带一次钨丝式轻微闪烁。
+   * 灯光滑杆 = 顶光摆位/倾斜（并继续驱动杯体高光方向）；
+   * 曝光滑杆 = 灯光强度与光锥开口（画布整体 brightness 滤镜保持不变）。
+   * ------------------------------------------------------------- */
+  function drawSpotlight(ctx: CanvasRenderingContext2D, snap: Snap, padX: number, padY: number) {
+    const age = photoEnterAt < 0 ? 99 : t - photoEnterAt;
+    const raw = snap.reduced ? 1 : clamp((age - 0.12) / 0.93, 0, 1);
+    const env = 1 - Math.pow(1 - raw, 2);
+    // 钨丝灯点亮的一次性呼吸闪烁，约 0.6s 内衰减到稳定
+    const flicker = snap.reduced ? 1 : 1 + 0.09 * Math.sin(age * 41) * Math.exp(-age * 5);
+    const expK = clamp((snap.photo.exposure - 0.5) / 1.3, 0, 1);
+    const I = (0.55 + 0.7 * expK) * env * flicker;
+    const lean = snap.photo.light;
+    const srcX = CX + lean * 230; // 灯位随灯光滑杆左右摆动
+    const poolX = CX + lean * 80;
+    const poolRx = (150 + 70 * expK) * (0.55 + 0.45 * env); // 曝光同时撑开光锥开口
+    const fullW = STAGE.W + padX * 2;
+    const fullH = STAGE.H + padY * 2;
+
+    // 收暗四角：随灯光就位逐渐压上
+    const corner = ctx.createRadialGradient(CX, 330, 250, CX, 360, 770);
+    corner.addColorStop(0, 'rgba(6,3,1,0)');
+    corner.addColorStop(0.62, `rgba(6,3,1,${0.15 * env})`);
+    corner.addColorStop(1, `rgba(6,3,1,${0.5 * env})`);
+    ctx.fillStyle = corner;
+    ctx.fillRect(-padX, -padY, fullW, fullH);
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+
+    // 地面光池：暖白金椭圆，落在杯底桌面
+    const pool = ctx.createRadialGradient(poolX, BASE_Y + 10, 8, poolX, BASE_Y + 10, poolRx);
+    pool.addColorStop(0, `rgba(255,236,198,${0.4 * I})`);
+    pool.addColorStop(0.55, `rgba(255,196,130,${0.16 * I})`);
+    pool.addColorStop(1, 'rgba(255,180,110,0)');
+    ctx.fillStyle = pool;
+    ctx.beginPath();
+    ctx.ellipse(poolX, BASE_Y + 10, poolRx, poolRx * 0.16, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 顶光光锥：从舞台上沿之外打下，罩住杯身与光池
+    const topY = -padY - 80;
+    const cone = ctx.createLinearGradient(0, topY, 0, TABLE_Y + 30);
+    cone.addColorStop(0, `rgba(255,244,220,${0.34 * I})`);
+    cone.addColorStop(0.55, `rgba(255,228,176,${0.13 * I})`);
+    cone.addColorStop(1, 'rgba(255,214,150,0)');
+    ctx.filter = 'blur(12px)';
+    ctx.fillStyle = cone;
+    ctx.beginPath();
+    ctx.moveTo(srcX - 30, topY);
+    ctx.lineTo(srcX + 30, topY);
+    ctx.lineTo(poolX + poolRx * 0.92, TABLE_Y + 26);
+    ctx.lineTo(poolX - poolRx * 0.92, TABLE_Y + 26);
+    ctx.closePath();
+    ctx.fill();
+
+    // 灯芯亮核：更窄更亮的一道，落到杯口附近
+    const core = ctx.createLinearGradient(0, topY, 0, RIM_Y + 130);
+    core.addColorStop(0, `rgba(255,250,234,${0.3 * I})`);
+    core.addColorStop(1, 'rgba(255,240,210,0)');
+    ctx.filter = 'blur(7px)';
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.moveTo(srcX - 12, topY);
+    ctx.lineTo(srcX + 12, topY);
+    ctx.lineTo(CX + lean * 40 + 52, RIM_Y + 130);
+    ctx.lineTo(CX + lean * 40 - 52, RIM_Y + 130);
+    ctx.closePath();
+    ctx.fill();
+
+    // 顶部光源辉点（画外顶灯的漏光）
+    ctx.filter = 'blur(16px)';
+    ctx.fillStyle = `rgba(255,246,224,${0.5 * I})`;
+    ctx.beginPath();
+    ctx.ellipse(srcX, -padY - 26, 62, 48, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 入场压暗：全场先暗，随顶光打下同步提亮
+    if (env < 1) {
+      ctx.fillStyle = `rgba(5,2,1,${(1 - env) * 0.9})`;
+      ctx.fillRect(-padX, -padY, fullW, fullH);
+    }
   }
 
   /* ---------------- 倒液水流 ---------------- */

@@ -139,6 +139,7 @@ export default function Stage2D() {
         ['--ro' as string]: lightBg ? 'rgba(33, 12, 2, 0.52)' : 'rgba(255, 238, 220, 0.55)',
         ['--ro-b' as string]: lightBg ? 'rgba(33, 12, 2, 0.85)' : 'rgba(255, 240, 224, 0.88)',
         ['--ro-accent' as string]: lightBg ? '#c23c12' : '#ff8a5c',
+        ['--ro-chip' as string]: lightBg ? 'rgba(250, 247, 241, 0.6)' : 'rgba(22, 11, 4, 0.35)',
       } as CSSProperties}
     >
       <canvas
@@ -146,6 +147,14 @@ export default function Stage2D() {
         className="stage2d-canvas"
         style={{ filter: photoExposureActive ? `brightness(${photo.exposure})` : 'none' }}
       />
+      {phase === 'photo' && (
+        <button
+          className="stage-exit"
+          onClick={() => useStore.setState({ phase: 'mixing', locked: false })}
+        >
+          <i aria-hidden /> EXIT · 回去重调
+        </button>
+      )}
       <div className="stage-readout stage-readout-top" aria-hidden>
         <span>LIQUID STUDY / C–01</span>
         <b>{phaseLabel}</b>
