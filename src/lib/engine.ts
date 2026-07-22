@@ -72,7 +72,8 @@ export function createEngine(): Engine {
   let ices: IceCube[] = [];
   let splashes: Splash[] = [];
   let foams: Foam[] = [];
-  const pour = { key: null as string | null, since: -10, lastEnd: -10, lastKey: '', px: CX, startAmount: 0 };
+  const pour = { key: null as string | null, since: -10, lastEnd: -10, lastKey: '', px: CX, startAmount: 0, tilt: 20 * (Math.PI / 180) };
+  let lastIceType: Recipe['iceType'] | null = null;
   let depress = 0;
   let depressX = CX;
   let swirl = 0;
@@ -147,6 +148,8 @@ export function createEngine(): Engine {
       pour.key = snap.pouring;
       pour.since = t;
       pour.px = CX - 24 + hash(t * 7.7) * 48;
+      // 管口整体向左倾斜（顶部偏左、出口朝杯心），每次倾倒取 17°–28° 内的随机角
+      pour.tilt = (17 + hash(t * 3.3) * 11) * (Math.PI / 180);
       const amount = recipe[snap.pouring as keyof Recipe];
       pour.startAmount = typeof amount === 'number' ? amount : 0;
       depressX = pour.px;
@@ -326,6 +329,14 @@ export function createEngine(): Engine {
       p.x = clamp(p.x, CX - rxAt(p.y) + 4, CX + rxAt(p.y) - 4);
     }
 
+    // 冰型切换：杯中存量冰按新类型原地转换尺寸（保留位置/姿态/沉浮状态），
+    // 数量差异交由下面的目标数量逻辑补齐/截断 —— 整冰↔碎冰转换不多不少。
+    if (recipe.iceType !== lastIceType) {
+      for (const ice of ices) {
+        ice.s = recipe.iceType === 'crushed' ? 15 + hash(ice.seed + 4.9) * 10 : 36 + hash(ice.seed + 4.9) * 16;
+      }
+      lastIceType = recipe.iceType;
+    }
     // 冰块
     const iceTarget =
       recipe.iceType === 'cube'
@@ -928,7 +939,12 @@ export function createEngine(): Engine {
     }
   }
 
-  /* ---------------- 倒液水流 ---------------- */
+  /* ---------------- 倒液水流 ----------------
+   * 形态：水从倾斜管口以初速射出，受重力形成平滑抛物线（抛物流精确解），
+   * 替代旧版贝塞尔+正弦抖动（S 形/折棍感的来源）。
+   * 给定管口 M、出流方向 dir（沿管口朝向）、落点 C（pour.px 处液面）与重力 G，
+   * 反解初速使轨迹恰好穿过 C —— 水流始终落在波纹/凹陷/晕染的同一落点上。
+   * 宽度沿程渐细（下落加速的拉伸感），法向摆动收敛到毫米级；末端入水溅开。 */
   function drawStream(ctx: CanvasRenderingContext2D, snap: Snap) {
     const key = pour.key!;
     const col = LIQ_COLOR[key] || LIQ_COLOR.water;
@@ -937,33 +953,42 @@ export function createEngine(): Engine {
     const slow = recipe.pourSpeed === 'slow';
     // 只有瓶口进入画面；瓶身始终留在舞台上沿之外。
     const M = { x: CX - 50, y: 34 };
+    const dir = { x: Math.sin(pour.tilt), y: Math.cos(pour.tilt) }; // 初速方向 = 管口朝向（斜向杯心）
     const sy = surfaceY(pour.px, snap);
     const C = { x: pour.px, y: sy };
     const age = t - pour.since;
-    const grow = clamp(age / 0.3, 0, 1); // 液滴拉长成流
+    const grow = clamp(age / 0.3, 0, 1); // 水锋沿抛物线推进，直至触及液面
 
-    const wob = snap.reduced ? 0 : violent ? Math.sin(t * 24) * 4.8 : Math.sin(t * 6) * 1.15;
-    const cp1 = { x: M.x + 6, y: M.y + 46 * grow };
-    const cp2 = { x: C.x + wob, y: C.y - 110 * grow };
+    // 抛物流求解：P(τ) = M + s·dir·τ + ½·G·τ² 恰好经过 C，解初速 s 与全程时长 tau
+    const G = 980; // 视觉重力 px/s²
+    const L = (C.x - M.x) / dir.x; // = s·tau（水平位移约束）
+    const tau = Math.sqrt(Math.max(0.04, (2 * Math.max(24, C.y - M.y - dir.y * L)) / G));
+    const spd = L / tau;
 
     // 这里是液柱的半径而非线宽。按出口与黏度控制尺度，避免所有原料都像消防水管。
     const wBase = key === 'syrup' ? 4.15 : key === 'espresso' ? 4.25 : key === 'water' ? 3.05 : key === 'sparkling' ? 3.2 : 4.8;
     const wMul = violent ? 1.5 : slow ? 0.74 : 1;
+    const swayAmp = snap.reduced ? 0 : violent ? 2.4 : slow ? 0.5 : 1.05;
 
-    const N = 26;
-    const pts: { x: number; y: number; w: number }[] = [];
+    const N = 30;
+    const pts: { x: number; y: number; w: number; ang: number }[] = [];
     for (let i = 0; i <= N; i++) {
-      const u = i / N;
-      const mt = 1 - u;
-      const x = mt * mt * mt * M.x + 3 * mt * mt * u * cp1.x + 3 * mt * u * u * cp2.x + u * u * u * C.x;
-      const y = mt * mt * mt * M.y + 3 * mt * mt * u * cp1.y + 3 * mt * u * u * cp2.y + u * u * u * C.y;
-      // 宽度沿长度脉动：瓶口与落点略细、中部略粗，叠加行进的呼吸波
+      const u = (i / N) * grow;
+      const tt = u * tau;
+      const px = M.x + spd * dir.x * tt;
+      const py = M.y + spd * dir.y * tt + 0.5 * G * tt * tt;
+      // 切向 = 瞬时速度方向；法向微摆垂直于流向、沿程略微放大，管口处恒为 0
+      const vx = spd * dir.x;
+      const vy = spd * dir.y + G * tt;
+      const vl = Math.hypot(vx, vy) || 1;
+      const sway = swayAmp * Math.pow(u, 1.25) * Math.sin(t * 2.2 + u * 5.4 + pour.since * 3.1);
+      // 宽度沿程渐细：出口略粗，加速下落后拉伸变细，仅叠加极轻呼吸
       const w =
         wBase *
         wMul *
-        (0.45 + 0.65 * Math.pow(Math.sin(u * Math.PI), 0.7)) *
-        (1 + (snap.reduced ? 0 : 0.11 * Math.sin(t * 13 - u * 8)));
-      pts.push({ x, y, w });
+        (1.06 - 0.34 * Math.pow(u, 0.85)) *
+        (1 + (snap.reduced ? 0 : 0.045 * Math.sin(t * 6.5 - u * 9)));
+      pts.push({ x: px - (vy / vl) * sway, y: py + (vx / vl) * sway, w, ang: Math.atan2(vy, vx) });
     }
 
     const strokeBand = (scaleW: number, alpha: number, xOff = 0) => {
@@ -1010,12 +1035,40 @@ export function createEngine(): Engine {
       : 'rgba(255,250,240,0.36)';
     ctx.fill();
 
-    // 瓶口聚集的一滴
+    // 瓶口聚集的一滴（沿管口朝向挂在口缘）
     if (age < 0.35) {
       ctx.fillStyle = rgba(col, 0.85);
       ctx.beginPath();
-      ctx.ellipse(M.x, M.y + 4, 3 + age * 8, (3 + age * 8) * 1.4, 0, 0, Math.PI * 2);
+      ctx.ellipse(M.x + dir.x * 5, M.y + dir.y * 5, 3 + age * 8, (3 + age * 8) * 1.4, -pour.tilt, 0, Math.PI * 2);
       ctx.fill();
+    }
+    // 生长期的水锋：一颗沿切向拉伸的领头液滴
+    if (grow < 1) {
+      const tip = pts[N];
+      ctx.fillStyle = rgba(col, 0.8);
+      ctx.beginPath();
+      ctx.ellipse(tip.x, tip.y, tip.w * 0.95, tip.w * 1.65, tip.ang - Math.PI / 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // 入水溅开：两三根短促的皇冠喷溅，随时间明灭
+    if (grow >= 0.98 && !snap.reduced) {
+      ctx.lineCap = 'round';
+      for (let j = 0; j < 3; j++) {
+        const sideJ = j - 1;
+        const flick = 0.55 + 0.45 * Math.sin(t * 17 + j * 2.4 + pour.since);
+        const reach = 5.5 + 3.5 * noise1(t * 4.2 + j * 9.7) + (violent ? 3 : 0);
+        ctx.beginPath();
+        ctx.moveTo(C.x + sideJ * 2.5, C.y + 1);
+        ctx.quadraticCurveTo(
+          C.x + sideJ * (4 + reach * 0.7),
+          C.y - reach * 1.15,
+          C.x + sideJ * (6 + reach),
+          C.y - reach * 0.35,
+        );
+        ctx.strokeStyle = rgba(col, 0.1 + (0.4 - j * 0.07) * flick);
+        ctx.lineWidth = 1.15;
+        ctx.stroke();
+      }
     }
     // espresso 末端墨水状分叉
     if (key === 'espresso') {
@@ -1028,30 +1081,39 @@ export function createEngine(): Engine {
         ctx.stroke();
       }
     }
-    // 沿液柱附着的高光液珠，令水流更像连续的 metaball 而非线条。
+    // 沿液柱附着的高光液珠（沿切向拉伸），令水流更像连续的 metaball 而非线条。
     for (let j = 4; j < N - 2; j += 6) {
       const p = pts[j];
       const pulse = snap.reduced ? 0.88 : 0.84 + 0.12 * Math.sin(t * 11 - j * 0.8);
+      const rot = p.ang - Math.PI / 2;
       ctx.beginPath();
-      ctx.ellipse(p.x, p.y, p.w * 0.68 * pulse, p.w * 0.96 * pulse, 0, 0, Math.PI * 2);
+      ctx.ellipse(p.x, p.y, p.w * 0.68 * pulse, p.w * 0.96 * pulse, rot, 0, Math.PI * 2);
       ctx.fillStyle = rgba(col, key === 'water' || key === 'sparkling' ? 0.18 : 0.24);
       ctx.fill();
       ctx.beginPath();
-      ctx.ellipse(p.x - p.w * 0.24, p.y - p.w * 0.2, p.w * 0.14, p.w * 0.34, 0, 0, Math.PI * 2);
+      ctx.ellipse(p.x - p.w * 0.24, p.y - p.w * 0.2, p.w * 0.14, p.w * 0.34, rot, 0, Math.PI * 2);
       ctx.fillStyle = 'rgba(255,251,241,0.46)';
       ctx.fill();
     }
-    // 偶尔分离的小液滴
+    // 偶尔分离的小液滴（沿局部流速飞出）
     if (!snap.reduced && Math.random() < (violent ? 0.045 : 0.012)) {
       const u = 0.3 + Math.random() * 0.4;
       const p = pts[Math.floor(u * N)];
-      splashes.push({ x: p.x + 4, y: p.y, vx: 12 + Math.random() * 20, vy: 20, life: 0.8, r: 1.6, color: col });
+      splashes.push({
+        x: p.x + 4,
+        y: p.y,
+        vx: spd * dir.x * 0.5 + (Math.random() - 0.3) * 24,
+        vy: 40 + Math.random() * 40,
+        life: 0.8,
+        r: 1.6,
+        color: col,
+      });
     }
 
-    // 画外瓶身 + 画内瓶口：只保留约 30px 的速度倾倒嘴。
+    // 画外瓶身 + 画内瓶口：金属倾倒嘴整体左倾（顶部偏左、出口沿 dir 朝杯心）。
     ctx.save();
     ctx.translate(M.x, M.y);
-    ctx.rotate(snap.reduced ? 0 : violent ? Math.sin(t * 18) * 0.012 : -0.025);
+    ctx.rotate(-pour.tilt + (snap.reduced ? 0 : violent ? Math.sin(t * 18) * 0.008 : 0));
     const metal = ctx.createLinearGradient(-8, 0, 8, 0);
     metal.addColorStop(0, '#46536a');
     metal.addColorStop(0.28, '#dce9f3');
