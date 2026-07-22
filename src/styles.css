@@ -340,8 +340,19 @@ input[type='range']:focus-visible { box-shadow: 0 0 0 3px rgba(255, 94, 48, 0.25
 .sns-recipe { font-family: var(--sans); font-size: 11px; color: var(--ink-dim); margin-top: 6px; line-height: 1.7; }
 
 .sns-comments { margin-top: 14px; border-top: 1px solid var(--hairline); padding-top: 10px; display: flex; flex-direction: column; gap: 8px; min-height: 120px; }
+.comment-thread { position: relative; }
 .comment { font-size: 13px; line-height: 1.55; color: var(--ink); animation: comment-in 0.22s var(--ease-out) both; }
 .comment b { color: var(--ink-dim); font-weight: 600; margin-right: 6px; font-size: 11px; }
+.comment-reply {
+  position: relative; margin: 5px 0 0 18px; padding-left: 12px;
+  color: var(--ink-dim); font-size: 12px;
+  animation-delay: 90ms;
+}
+.comment-reply::before {
+  content: ''; position: absolute; left: 0; top: 2px; bottom: 2px;
+  width: 1px; background: var(--hairline);
+}
+.comment-reply b { color: var(--accent-deep); }
 .comment.typing { color: var(--ink-dim); font-family: var(--mono); font-size: 11px; animation: blink 1s steps(2) infinite; }
 @keyframes comment-in { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
 @keyframes blink { 50% { opacity: 0.3; } }

@@ -49,10 +49,12 @@ await page.waitForFunction(() => {
 
 const result = await page.evaluate(async () => {
   const s = window.__cmix.getState();
-  const { OVEREXPOSED_COMMENTS, OVEREXPOSED_TITLES } = await import('/src/data/comments.ts');
+  const { OVEREXPOSED_TITLES } = await import('/src/data/comments.ts');
   return {
     issue: s.post?.photoIssue,
-    commentsOnlyPhoto: s.post?.comments.every((comment) => OVEREXPOSED_COMMENTS.includes(comment)),
+    commentsOnlyPhoto: s.post?.comments.every(
+      (comment) => comment.kind === 'photo' || comment.kind === 'bystander',
+    ),
     photoTitle: OVEREXPOSED_TITLES.includes(s.post?.title),
     badge: document.querySelector('.result-badge')?.textContent?.trim(),
   };

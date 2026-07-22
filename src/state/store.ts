@@ -9,9 +9,18 @@ import {
   FAILURE_TITLES,
   OVEREXPOSED_COMMENTS,
   OVEREXPOSED_TITLES,
+  EXTRA_JABS,
+  BYSTANDER_COMMENTS,
+  FAILURE_REPLY_THREADS_BY_RESULT,
+  SUCCESS_SIDE_COMMENTS,
+  SUCCESS_REPLY_THREADS,
+  PHOTO_BYSTANDER_COMMENTS,
+  PHOTO_REPLY_THREADS,
+  COMMENTER_USERNAMES,
   USERNAMES,
   LIKES_RANGE,
 } from '../data/comments';
+import type { DialogueThread } from '../data/comments';
 
 export interface PhotoState {
   light: number; // 灯光方向 -1..1
@@ -28,6 +37,18 @@ export const DEFAULT_PHOTO: PhotoState = {
 /** @deprecated 兼容旧引用 */
 export type PhotoControls = PhotoState;
 
+export type CommentKind = 'main' | 'extra' | 'photo' | 'bystander';
+
+export interface PostComment {
+  username: string;
+  text: string;
+  kind: CommentKind;
+  reply?: {
+    username: string;
+    text: string;
+  };
+}
+
 export interface Post {
   photo: string;
   title: string;
@@ -35,7 +56,7 @@ export interface Post {
   likes: number;
   evaluation: Evaluation;
   recipe: Recipe;
-  comments: string[];
+  comments: PostComment[];
   photoIssue: 'overexposed' | null;
 }
 
@@ -46,6 +67,85 @@ const pick = <T,>(arr: T[], n: number): T[] => {
     out.push(copy.splice(Math.floor(Math.random() * copy.length), 1)[0]);
   }
   return out;
+};
+
+const shuffle = <T,>(arr: T[]): T[] => {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+};
+
+interface CommentDraft {
+  text: string;
+  kind: CommentKind;
+  reply?: string;
+}
+
+const buildComments = (
+  result: ResultType,
+  photoIssue: Post['photoIssue'],
+): PostComment[] => {
+  const target = 5 + Math.floor(Math.random() * 4); // 5–8 个一级评论
+  const drafts: CommentDraft[] = [];
+  const used = new Set<string>();
+
+  const addStrings = (pool: string[], count: number, kind: CommentKind) => {
+    const available = pool.filter((text) => !used.has(text));
+    pick(available, count).forEach((text) => {
+      used.add(text);
+      drafts.push({ text, kind });
+    });
+  };
+
+  const addThread = (pool: DialogueThread[], kind: CommentKind) => {
+    const available = pool.filter(({ text }) => !used.has(text));
+    const thread = pick(available, 1)[0];
+    if (!thread) return;
+    used.add(thread.text);
+    drafts.push({ text: thread.text, reply: thread.reply, kind });
+  };
+
+  if (photoIssue) {
+    addStrings(OVEREXPOSED_COMMENTS, 3, 'photo');
+    addStrings(PHOTO_BYSTANDER_COMMENTS, 1, 'bystander');
+    if (Math.random() < 0.72) addThread(PHOTO_REPLY_THREADS, 'photo');
+    addStrings(OVEREXPOSED_COMMENTS, target - drafts.length, 'photo');
+  } else if (result === 'success') {
+    addStrings(SUCCESS_COMMENTS, 3, 'main');
+    addStrings(SUCCESS_SIDE_COMMENTS, 1, 'bystander');
+    if (Math.random() < 0.52) addThread(SUCCESS_REPLY_THREADS, 'bystander');
+    addStrings(SUCCESS_COMMENTS, target - drafts.length, 'main');
+  } else {
+    addStrings(FAILURE_COMMENTS[result], 2, 'main');
+    addStrings(EXTRA_JABS, 1, 'extra');
+    addStrings(BYSTANDER_COMMENTS, 1, 'bystander');
+    // 每杯最多一组逆风楼中楼；出现频率够被发现，但不会抢走主事故。
+    if (Math.random() < 0.68) addThread(FAILURE_REPLY_THREADS_BY_RESULT[result], 'bystander');
+    addStrings(FAILURE_COMMENTS[result], target - drafts.length, 'main');
+    addStrings(EXTRA_JABS, target - drafts.length, 'extra');
+  }
+
+  const selected = shuffle(drafts).slice(0, target);
+  const authors = pick(COMMENTER_USERNAMES, selected.length);
+
+  return selected.map((draft, index) => {
+    const username = authors[index];
+    const replyAuthorPool = COMMENTER_USERNAMES.filter((name) => name !== username);
+    return {
+      username,
+      text: draft.text,
+      kind: draft.kind,
+      reply: draft.reply
+        ? {
+            username: replyAuthorPool[Math.floor(Math.random() * replyAuthorPool.length)],
+            text: draft.reply,
+          }
+        : undefined,
+    };
+  });
 };
 
 const randomChaosRecipe = (): Recipe => {
@@ -154,12 +254,7 @@ export const useStore = create<Store>((set, get) => ({
     const s = get();
     const ev = s.evaluation;
     const photoIssue = s.photo.exposure >= 1.55 ? 'overexposed' : null;
-    const pool = photoIssue
-      ? OVEREXPOSED_COMMENTS
-      : ev.result === 'success'
-        ? SUCCESS_COMMENTS
-        : FAILURE_COMMENTS[ev.result as Exclude<ResultType, 'success'>];
-    const comments = pick(pool, 5 + Math.floor(Math.random() * 4)); // 5-8 条
+    const comments = buildComments(ev.result, photoIssue);
     const titles = photoIssue
       ? OVEREXPOSED_TITLES
       : ev.result === 'success'

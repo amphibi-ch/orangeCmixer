@@ -76,9 +76,16 @@ export default function SNSPost() {
 
           <div className="sns-comments">
             {post.comments.slice(0, visible).map((c, i) => (
-              <p key={i} className="comment">
-                <b>{['@citrus.watcher', '@icecoldtake', '@layer.police', '@oatmilkheiress', '@deco.snob', '@espresso.depp', '@glass.half.hung', '@tangy.tanya'][i % 8]}</b> {c}
-              </p>
+              <div key={`${c.username}-${i}`} className={`comment-thread ${c.reply ? 'has-reply' : ''}`}>
+                <p className="comment">
+                  <b>{c.username}</b> {c.text}
+                </p>
+                {c.reply && (
+                  <p className="comment comment-reply">
+                    <b>{c.reply.username}</b> {c.reply.text}
+                  </p>
+                )}
+              </div>
             ))}
             {visible < post.comments.length && <p className="comment typing">typing…</p>}
           </div>
