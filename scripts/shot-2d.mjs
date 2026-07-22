@@ -1,0 +1,13 @@
+import puppeteer from 'puppeteer-core';
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args:['--no-sandbox'] });
+const p = await b.newPage();
+await p.setViewport({ width: 1280, height: 800 });
+await p.goto('http://localhost:5199/?force2d', { waitUntil: 'networkidle0' });
+await p.waitForFunction(() => window.__cmix);
+await sleep(800);
+await p.evaluate(() => { window.__cmix.getState().dismissHint(); window.__cmix.getState().set({ orangeJuice:150, espresso:30, syrup:5, ice:80, pourSpeed:'slow' }); });
+await sleep(1200);
+await p.screenshot({ path: '/tmp/cmix-shot-2d.png' });
+await b.close();
+console.log('ok');
