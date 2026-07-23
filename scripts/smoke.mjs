@@ -24,6 +24,25 @@ await page.goto(BASE, { waitUntil: 'networkidle0', timeout: 30000 });
 await page.waitForFunction(() => window.__cmix, { timeout: 15000 });
 await sleep(1200);
 
+await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
+await sleep(180);
+const mobileControls = await page.evaluate(() => {
+  const panel = document.querySelector('.segments');
+  const rows = [...document.querySelectorAll('.segments .seg-row')];
+  const tops = rows.map((row) => Math.round(row.getBoundingClientRect().top));
+  return {
+    noHorizontalOverflow: panel ? panel.scrollWidth <= panel.clientWidth + 1 : false,
+    verticalRows: tops.every((top, index) => index === 0 || top > tops[index - 1]),
+    rowCount: rows.length,
+  };
+});
+if (!mobileControls.noHorizontalOverflow || !mobileControls.verticalRows || mobileControls.rowCount !== 8) {
+  throw new Error(`移动端分段控件布局异常：${JSON.stringify(mobileControls)}`);
+}
+console.log('移动端选项纵向排列 ✓');
+await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 });
+await sleep(180);
+
 const helpInitial = await page.evaluate(() => ({
   trigger: document.querySelector('.help-trigger')?.textContent?.trim(),
   popover: document.querySelector('.help-popover'),

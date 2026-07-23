@@ -394,9 +394,14 @@ input[type='range']:focus-visible { box-shadow: 0 0 0 3px rgba(255, 94, 48, 0.25
   .mixing-ui { padding: 8px 14px 12px; }
   .controls-panel { grid-template-columns: 1fr; gap: 8px; }
   .slider-row { grid-template-columns: 128px 1fr 56px; min-height: 30px; gap: 8px; }
-  .segments { display: flex; overflow-x: auto; gap: 12px; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
-  .seg-row { flex-shrink: 0; }
-  .seg button { min-width: 44px; min-height: 44px; padding: 8px 10px; }
+  .segments {
+    display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: none;
+    gap: 3px; overflow: visible; padding-bottom: 0;
+  }
+  .seg-row { width: 100%; min-height: 44px; flex-shrink: 1; }
+  .seg-label { width: 52px; }
+  .seg { min-width: 0; }
+  .seg button { min-width: 0; min-height: 44px; padding: 8px 6px; }
   .photo-sliders { grid-template-columns: 1fr 1fr; }
   .photo-sliders-simple { grid-template-columns: 1fr; }
   .photo-console { gap: 14px; }
