@@ -67,8 +67,8 @@ export default function AchievementDirectory({ open, onClose }: AchievementDirec
                 <span className="achievement-entry-code">{achievement.code}</span>
                 <span className="achievement-entry-mark" aria-hidden>{unlocked ? '◆' : '◇'}</span>
                 <div className="achievement-entry-copy">
-                  <h3>{achievement.name}</h3>
-                  <p>{unlocked ? achievement.description : achievement.criterion}</p>
+                  <h3>{unlocked ? achievement.name : '??????'}</h3>
+                  <p>{achievement.description}</p>
                   {unlocked && <small>{achievement.criterion}</small>}
                 </div>
                 <div className="achievement-entry-status">

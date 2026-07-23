@@ -168,6 +168,15 @@ input[type='range']:focus-visible { box-shadow: 0 0 0 3px rgba(255, 94, 48, 0.25
   box-shadow: 0 6px 16px rgba(255, 94, 48, 0.3);
 }
 .btn.serve:hover:not(:disabled) { background: var(--accent-deep); border-color: var(--accent-deep); }
+.btn.serve.is-inactive {
+  color: rgba(123, 101, 86, 0.66); background: #ded7ce; border-color: #d2c8bd;
+  box-shadow: none; cursor: default;
+}
+.btn.serve.is-inactive:hover:not(:disabled) {
+  color: rgba(123, 101, 86, 0.66); background: #ded7ce; border-color: #d2c8bd;
+  transform: none; box-shadow: none;
+}
+.btn.serve.is-inactive:active:not(:disabled) { transform: scale(0.985); }
 .btn.big { font-size: 13px; padding: 13px 40px; }
 .btn.remix {
   width: 100%; margin-top: 14px; background: var(--ink); color: var(--bg); border: none;

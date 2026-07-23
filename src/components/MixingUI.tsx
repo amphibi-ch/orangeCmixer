@@ -215,6 +215,7 @@ export default function MixingUI() {
       recipe.sparkling ===
     0;
   const airServeUnlocked = Boolean(achievementProgress.unlocked.air_serve);
+  const serveVisuallyInactive = empty && !airServeUnlocked;
   const emptyAttempt = achievementProgress.emptyServeAttempts;
   const campCopy =
     empty && !airServeUnlocked && emptyAttempt > 0
@@ -301,7 +302,7 @@ export default function MixingUI() {
           RANDOM CHAOS
         </button>
         <button
-          className="btn serve"
+          className={`btn serve ${serveVisuallyInactive ? 'is-inactive' : ''}`}
           onClick={serve}
           disabled={locked}
           title={empty && !airServeUnlocked ? `空杯尝试 ${emptyAttempt}/10` : ''}

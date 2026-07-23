@@ -54,6 +54,13 @@ export const ALL_ENDINGS = [
 ] as const satisfies readonly ResultType[];
 
 const MIX_ACHIEVEMENT_RULES: MixAchievementRule[] = [
+  /*
+   * 成就文案编辑指南：
+   * name        解锁后公开的成就名
+   * description 未解锁时显示的 hint，也是解锁 toast 的说明
+   * criterion   解锁后才公开的准确达成条件
+   * unlocks     真正用于判定是否解锁的规则
+   */
   {
     id: 'blasphemy',
     code: 'A-01',
@@ -66,8 +73,8 @@ const MIX_ACHIEVEMENT_RULES: MixAchievementRule[] = [
   {
     id: 'a1_flash',
     code: 'A-02',
-    name: 'A1高闪',
-    description: '白底拉满曝光，细节集体升天。',
+    name: '它死的时候是笑着的',
+    description: '细节在天上欣慰地看着。',
     criterion: '最浅布景下，将曝光调至 1.55 以上',
     tone: 'flash',
     unlocks: (_recipe, photo) =>
@@ -87,7 +94,7 @@ const MIX_ACHIEVEMENT_RULES: MixAchievementRule[] = [
     id: 'table_service',
     code: 'A-04',
     name: '桌面共享装',
-    description: '360ml 之后，桌面正式加入品鉴。',
+    description: '桌子品鉴中……',
     criterion: '液体总量超过杯子 360ml 容量',
     tone: 'warning',
     unlocks: (recipe) =>
@@ -102,7 +109,7 @@ const MIX_ACHIEVEMENT_RULES: MixAchievementRule[] = [
     id: 'syrup_board',
     code: 'A-05',
     name: '糖浆控股',
-    description: '超过 15ml，它就开始拥有董事会席位。',
+    description: '超过一定含量，它就会开始拥有董事会席位。',
     criterion: '加入超过 15ml 糖浆',
     tone: 'sweet',
     unlocks: (recipe) => recipe.syrup > 15,
@@ -110,8 +117,8 @@ const MIX_ACHIEVEMENT_RULES: MixAchievementRule[] = [
   {
     id: 'perfect_serve',
     code: 'A-06',
-    name: '完美橙C',
-    description: '比例、分层、味道都没给评论区留工作。',
+    name: '橙C教主',
+    description: '比例、分层、味道都无可挑剔。',
     criterion: '成功结局，分层不低于 90，风味不低于 80',
     tone: 'clean',
     unlocks: (_recipe, _photo, evaluation) =>
@@ -120,10 +127,14 @@ const MIX_ACHIEVEMENT_RULES: MixAchievementRule[] = [
 ];
 
 const MILESTONE_ACHIEVEMENTS: Achievement[] = [
+  /*
+   * 里程碑成就没有单局 unlocks；名称、hint、条件仍按上面的三个字段修改。
+   * 真正的判定集中在下方 detectMilestoneAchievements。
+   */
   {
     id: 'all_endings',
     code: 'A-07',
-    name: '全结局制霸',
+    name: 'To all the haters',
     description: `一杯橙 C，见过了全部 ${ALL_ENDINGS.length} 张面孔。`,
     criterion: `抵达全部 ${ALL_ENDINGS.length} 种调配结局`,
     tone: 'clean',
@@ -131,7 +142,7 @@ const MILESTONE_ACHIEVEMENTS: Achievement[] = [
   {
     id: 'air_serve',
     code: 'A-08',
-    name: '空气也能卖',
+    name: '空气 mojito',
     description: '坚持不是美德，但它确实撬开了发布按钮。',
     criterion: '空杯状态下按下 SERVE 10 次',
     tone: 'dark',
