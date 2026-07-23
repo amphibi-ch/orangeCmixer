@@ -364,6 +364,7 @@ input[type='range']:focus-visible { box-shadow: 0 0 0 3px rgba(255, 94, 48, 0.25
 }
 .result-badge.ok { color: #5c7a4a; border-color: rgba(92, 122, 74, 0.4); }
 .result-badge.bad { color: var(--warn); border-color: rgba(151, 60, 48, 0.4); }
+.result-badge.air { color: var(--ink-dim); border-color: var(--hairline); }
 
 .sns-photo-wrap { border: 1px solid var(--hairline); box-shadow: 0 6px 24px rgba(33, 12, 2, 0.12); }
 .sns-photo { width: 100%; aspect-ratio: 4/5; object-fit: cover; display: block; }

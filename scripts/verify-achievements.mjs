@@ -9,6 +9,7 @@ import {
 import { evaluateRecipe } from '../src/lib/scoring.ts';
 import { DEFAULT_RECIPE } from '../src/types.ts';
 import { useStore } from '../src/state/store.ts';
+import { EMPTY_CUP_TITLES } from '../src/data/comments.ts';
 
 const photo = { exposure: 1, bg: '#2a1608' };
 
@@ -55,6 +56,12 @@ const scenarios = [
     },
     photo,
     expected: ['perfect_serve'],
+  },
+  {
+    name: '只有满杯冰',
+    recipe: { ...DEFAULT_RECIPE, ice: 100 },
+    photo,
+    expected: ['on_the_rocks'],
   },
   {
     name: '成就可以叠加',
@@ -122,4 +129,21 @@ const airServeUnlocked =
 const airServeOk = blockedNineTimes && airServeUnlocked;
 console.log(`${airServeOk ? 'PASS' : 'FAIL'}  第 10 次空杯 SERVE 解锁发布能力`);
 
-process.exit(pass === scenarios.length && milestoneOk && airServeOk ? 0 : 1);
+useStore.setState({
+  phase: 'photo',
+  locked: false,
+  recipe: { ...DEFAULT_RECIPE },
+  evaluation: evaluateRecipe(DEFAULT_RECIPE),
+  photo: { light: -0.4, exposure: 1, bg: '#2a1608' },
+  post: null,
+});
+useStore.getState().shutterDone('data:image/png;base64,empty-cup-qa');
+const emptyPost = useStore.getState().post;
+const emptyPostOk =
+  Boolean(emptyPost) &&
+  EMPTY_CUP_TITLES.includes(emptyPost.title) &&
+  emptyPost.comments.length >= 5 &&
+  emptyPost.comments.every(({ event }) => event === 'empty_cup');
+console.log(`${emptyPostOk ? 'PASS' : 'FAIL'}  完全空杯只使用专属标题与评论`);
+
+process.exit(pass === scenarios.length && milestoneOk && airServeOk && emptyPostOk ? 0 : 1);

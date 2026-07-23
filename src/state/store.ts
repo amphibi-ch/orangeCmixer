@@ -15,6 +15,9 @@ import {
   SUCCESS_COMMENTS,
   SUCCESS_TITLES,
   FAILURE_TITLES,
+  EMPTY_CUP_COMMENTS,
+  EMPTY_CUP_TITLES,
+  EMPTY_CUP_REPLY_THREADS,
   OVEREXPOSED_COMMENTS,
   OVEREXPOSED_TITLES,
   FAILURE_EVENT_COMMENTS,
@@ -156,12 +159,13 @@ export const detectFailureEvents = (recipe: Recipe, ev: Evaluation): FailureEven
   const liquidTotal =
     recipe.orangeJuice + recipe.espresso + recipe.syrup + recipe.water + recipe.sparkling;
 
+  if (liquidTotal === 0 && recipe.ice === 0) events.push('empty_cup');
   if (recipe.orangeJuice >= 60 && recipe.sparkling >= 40 && recipe.espresso <= 5) {
     events.push('fanta_sea');
   }
   if (recipe.stirred) events.push('stirred_mud');
   if (recipe.pourSpeed === 'violent') events.push('violent_pour');
-  if (recipe.ice < 20) events.push('no_ice');
+  if (recipe.ice < 20 && liquidTotal >= 60) events.push('no_ice');
   if (recipe.iceType === 'crushed' && recipe.ice >= 60) events.push('crushed_ice_melt');
   if (recipe.ice >= 90) events.push('ice_overload');
   if (liquidTotal > 360) events.push('overflow');
@@ -190,6 +194,7 @@ export const detectFailureEvents = (recipe: Recipe, ev: Evaluation): FailureEven
 };
 
 const FAILURE_EVENT_PRIORITY: FailureEvent[] = [
+  'empty_cup',
   'fanta_sea',
   'overflow',
   'soda_volcano',
@@ -218,6 +223,9 @@ const buildComments = (
 ): PostComment[] => {
   const result = ev.result;
   const target = 5 + Math.floor(Math.random() * 4); // 5–8 个一级评论
+  const liquidTotal =
+    recipe.orangeJuice + recipe.espresso + recipe.syrup + recipe.water + recipe.sparkling;
+  const completelyEmpty = liquidTotal === 0 && recipe.ice === 0;
   const drafts: CommentDraft[] = [];
   const used = new Set<string>();
 
@@ -258,6 +266,10 @@ const buildComments = (
       'photo',
       'photo_overexposed',
     );
+  } else if (completelyEmpty) {
+    addStrings(EMPTY_CUP_COMMENTS, 4, 'main', 'empty_cup');
+    if (Math.random() < 0.72) addThread(EMPTY_CUP_REPLY_THREADS, 'bystander', 'empty_cup');
+    addStrings(EMPTY_CUP_COMMENTS, target - drafts.length, 'main', 'empty_cup');
   } else if (result === 'success') {
     addStrings(SUCCESS_COMMENTS, 3, 'main', 'success');
     addStrings(SUCCESS_SIDE_COMMENTS, 1, 'bystander', 'success_side');
@@ -456,6 +468,13 @@ export const useStore = create<Store>((set, get) => ({
     const ev = s.evaluation;
     const photoIssue = s.photo.exposure >= 1.55 ? 'overexposed' : null;
     const comments = buildComments(ev, photoIssue, s.recipe);
+    const liquidTotal =
+      s.recipe.orangeJuice +
+      s.recipe.espresso +
+      s.recipe.syrup +
+      s.recipe.water +
+      s.recipe.sparkling;
+    const completelyEmpty = liquidTotal === 0 && s.recipe.ice === 0;
     const progressWithEnding: AchievementProgress = {
       ...s.achievementProgress,
       endings: [...new Set([...s.achievementProgress.endings, ev.result])],
@@ -468,6 +487,8 @@ export const useStore = create<Store>((set, get) => ({
     saveAchievementProgress(unlocked.progress);
     const titles = photoIssue
       ? OVEREXPOSED_TITLES
+      : completelyEmpty
+        ? EMPTY_CUP_TITLES
       : ev.result === 'success'
         ? SUCCESS_TITLES
         : FAILURE_TITLES;

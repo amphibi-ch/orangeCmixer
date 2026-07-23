@@ -10,7 +10,8 @@ export type AchievementId =
   | 'syrup_board'
   | 'perfect_serve'
   | 'all_endings'
-  | 'air_serve';
+  | 'air_serve'
+  | 'on_the_rocks';
 
 export interface Achievement {
   id: AchievementId;
@@ -124,6 +125,21 @@ const MIX_ACHIEVEMENT_RULES: MixAchievementRule[] = [
     unlocks: (_recipe, _photo, evaluation) =>
       evaluation.success && evaluation.layerScore >= 90 && evaluation.flavorScore >= 80,
   },
+  {
+    id: 'on_the_rocks',
+    code: 'A-09',
+    name: 'ON THE ROCKS',
+    description: '配方里的 on the rocks，也许可以只剩 rocks.',
+    criterion: '不加任何液体，将冰量调至 100% 后发布',
+    tone: 'flash',
+    unlocks: (recipe) =>
+      recipe.orangeJuice +
+        recipe.espresso +
+        recipe.syrup +
+        recipe.water +
+        recipe.sparkling ===
+        0 && recipe.ice === 100,
+  },
 ];
 
 const MILESTONE_ACHIEVEMENTS: Achievement[] = [
@@ -152,7 +168,7 @@ const MILESTONE_ACHIEVEMENTS: Achievement[] = [
 export const ACHIEVEMENT_CATALOG: Achievement[] = [
   ...MIX_ACHIEVEMENT_RULES.map(({ unlocks: _unlocks, ...achievement }) => achievement),
   ...MILESTONE_ACHIEVEMENTS,
-];
+].sort((a, b) => a.code.localeCompare(b.code));
 
 export const DEFAULT_ACHIEVEMENT_PROGRESS: AchievementProgress = {
   unlocked: {},

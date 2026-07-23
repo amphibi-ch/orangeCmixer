@@ -6,6 +6,7 @@ export interface DialogueThread {
 }
 
 export type FailureEvent =
+  | 'empty_cup'
   | 'fanta_sea'
   | 'stirred_mud'
   | 'violent_pour'
@@ -170,7 +171,23 @@ export const FAILURE_COMMENTS: Record<Exclude<ResultType, 'success'>, string[]> 
  * A. 主事故细事件池。
  * 与配方参数直接绑定；同一个粗结果可以命中多个细事件，发帖时优先抽这里。
  */
+export const EMPTY_CUP_COMMENTS: string[] = [
+  'Bruh，this is a glass reveal.',
+  '配方表打开了，配方没来。',
+  '空气与杯壁达成了完美分层。',
+  '0ml but somehow still over budget.',
+  '这杯的咖啡因含量很适合睡前。',
+  'Girl，the recipe is a concept.',
+  '终于一杯不会酸、不会苦、也不会存在的橙C。',
+  '评论区先喝吧，杯子里没有。',
+  '不是少冰，是少饮料。',
+  'The drink is serving negative space.',
+  '这杯主打一个入口即无。',
+  '配料表干净得有点过分了。',
+];
+
 export const FAILURE_EVENT_COMMENTS: Record<FailureEvent, string[]> = {
+  empty_cup: EMPTY_CUP_COMMENTS,
   fanta_sea: [
     'Is this the real life, or is it Fanta sea?',
     'No espresso, just a Fanta situation.',
@@ -366,6 +383,34 @@ export const FAILURE_TITLES: string[] = [
   '它本来可以很好看的',
   '实验记录：第 N 次失败',
   '这杯还有救吗，在线等',
+];
+
+export const EMPTY_CUP_TITLES: string[] = [
+  'Air C Americano.',
+  '零添加，字面意义上的。',
+  '配方保密，因为根本没有',
+  '今日特调：一杯 Nothing',
+  '杯子到了，饮料还在路上',
+  '第一次把留白做进配方里',
+];
+
+export const EMPTY_CUP_REPLY_THREADS: DialogueThread[] = [
+  {
+    text: '你们不懂，这是解构主义。',
+    reply: '解构到只剩杯子了。',
+  },
+  {
+    text: '至少分层很干净。',
+    reply: '因为两层都不存在。',
+  },
+  {
+    text: '这杯很适合控糖。',
+    reply: '也适合控咖啡、控橙汁、控一切。',
+  },
+  {
+    text: '卖空气也是一种商业模式。',
+    reply: '先别给它融资。',
+  },
 ];
 
 /** 隐藏拍照结局：曝光炸掉时，评论区只审判摄影，不再评价配方。 */

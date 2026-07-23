@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useStore } from '../state/store';
+import { playCommentTick } from '../lib/sound';
 
 const RESULT_LABEL: Record<string, string> = {
   success: 'CERTIFIED SERVE ✓',
@@ -24,7 +25,10 @@ export default function SNSPost() {
   // 评论逐条刷出
   useEffect(() => {
     if (!post || visible >= post.comments.length) return;
-    const t = setTimeout(addComment, visible === 0 ? 500 : 650 + Math.random() * 500);
+    const t = setTimeout(() => {
+      playCommentTick();
+      addComment();
+    }, visible === 0 ? 500 : 650 + Math.random() * 500);
     return () => clearTimeout(t);
   }, [post, visible, addComment]);
 
@@ -32,6 +36,8 @@ export default function SNSPost() {
   const r = post.recipe;
   const ev = post.evaluation;
   const photoFailed = post.photoIssue === 'overexposed';
+  const completelyEmpty =
+    r.orangeJuice + r.espresso + r.syrup + r.water + r.sparkling === 0 && r.ice === 0;
 
   const summary: string[] = [
     `橙汁 ${r.orangeJuice}ml（${r.orangeType === 'sour' ? '偏酸' : '甜橙'}）`,
@@ -63,8 +69,8 @@ export default function SNSPost() {
               <b>{post.username}</b>
               <small>· just now · C-MIX STUDIO</small>
             </div>
-            <span className={`result-badge ${!photoFailed && ev.success ? 'ok' : 'bad'}`}>
-              {photoFailed ? 'HIGHLIGHTS BLOWN' : RESULT_LABEL[ev.result]}
+            <span className={`result-badge ${completelyEmpty && !photoFailed ? 'air' : !photoFailed && ev.success ? 'ok' : 'bad'}`}>
+              {photoFailed ? 'HIGHLIGHTS BLOWN' : completelyEmpty ? 'AIR SERVED' : RESULT_LABEL[ev.result]}
             </span>
           </header>
 

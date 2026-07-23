@@ -185,6 +185,36 @@ export function playSend() {
 }
 
 /**
+ * 评论出现：极轻的干燥 UI tick。
+ * 用短带通噪声模拟纸面落字，不做滑音、气泡或长尾；音量远低于快门与发送音。
+ */
+export function playCommentTick() {
+  if (muted()) return;
+  const a = ac();
+  if (!a) return;
+  const { c, m: master } = a;
+  const t0 = c.currentTime;
+
+  const src = c.createBufferSource();
+  src.buffer = noiseBuffer(c, 0.055);
+  const bp = c.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.value = 1350 + Math.random() * 180;
+  bp.Q.value = 0.75;
+  const shelf = c.createBiquadFilter();
+  shelf.type = 'highshelf';
+  shelf.frequency.value = 2600;
+  shelf.gain.value = -16;
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(0.04, t0 + 0.003);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.048);
+  src.connect(bp).connect(shelf).connect(g).connect(master);
+  src.start(t0);
+  src.stop(t0 + 0.055);
+}
+
+/**
  * 气泡声：密集小爆点群，不是高通白噪声。
  * 随机触发的短促高频 blip，疏密随机、音高散布、包络细碎。
  */
