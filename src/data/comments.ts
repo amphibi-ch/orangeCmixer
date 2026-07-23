@@ -6,6 +6,7 @@ export interface DialogueThread {
 }
 
 export type FailureEvent =
+  | 'fanta_sea'
   | 'stirred_mud'
   | 'violent_pour'
   | 'no_ice'
@@ -170,6 +171,14 @@ export const FAILURE_COMMENTS: Record<Exclude<ResultType, 'success'>, string[]> 
  * 与配方参数直接绑定；同一个粗结果可以命中多个细事件，发帖时优先抽这里。
  */
 export const FAILURE_EVENT_COMMENTS: Record<FailureEvent, string[]> = {
+  fanta_sea: [
+    'Is this the real life, or is it Fanta sea?',
+    'No espresso, just a Fanta situation.',
+    '橙C美式没来，芬达替它上班了。',
+    'Bohemian Rhapsody，但橙味汽水版。',
+    '这杯离美式很远，离芬达很近。',
+    'This is giving Fanta with a résumé.',
+  ],
   stirred_mud: [
     '搅拌棒进去十秒，分层直接办理退网。',
     '都分好层了还搅，bruh 你图什么。',

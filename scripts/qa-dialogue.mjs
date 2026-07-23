@@ -34,12 +34,35 @@ const result = await page.evaluate(async () => {
     samples.push(window.__cmix.getState().post.comments);
   }
 
+  store.set({
+    orangeJuice: 140,
+    espresso: 0,
+    syrup: 0,
+    water: 0,
+    sparkling: 100,
+    ice: 70,
+    iceType: 'cube',
+    pulp: 'none',
+    roast: 'medium',
+    extraction: 'normal',
+    pourSpeed: 'normal',
+    stirred: false,
+    coffeeLast: true,
+    orangeType: 'sweet',
+  });
+  const fantaSamples = [];
+  for (let i = 0; i < 60; i += 1) {
+    store.shutterDone('data:image/png;base64,qa');
+    fantaSamples.push(window.__cmix.getState().post.comments);
+  }
+
   const [{ detectFailureEvents }, { evaluateRecipe }, { DEFAULT_RECIPE }] = await Promise.all([
     import('/src/state/store.ts'),
     import('/src/lib/scoring.ts'),
     import('/src/types.ts'),
   ]);
   const eventCases = [
+    ['fanta_sea', { orangeJuice: 140, espresso: 0, sparkling: 100 }],
     ['stirred_mud', { stirred: true }],
     ['violent_pour', { pourSpeed: 'violent' }],
     ['no_ice', { ice: 0 }],
@@ -86,6 +109,12 @@ const result = await page.evaluate(async () => {
     boundMainComments: samples.every((comments) =>
       comments.some((comment) => comment.kind === 'main' && comment.event === 'coffee_dominant'),
     ),
+    fantaBound: fantaSamples.every((comments) =>
+      comments.some((comment) => comment.kind === 'main' && comment.event === 'fanta_sea'),
+    ),
+    fantaLineSeen: fantaSamples.some((comments) =>
+      comments.some((comment) => comment.text === 'Is this the real life, or is it Fanta sea?'),
+    ),
     replyThreads: samples.filter((comments) => comments.some((comment) => comment.reply)).length,
     eventBindings,
     sample: samples.find((comments) => comments.some((comment) => comment.reply)),
@@ -97,7 +126,13 @@ await browser.close();
 if (result.resultType !== 'coffee_overload') {
   throw new Error(`测试配方分类异常：${result.resultType}`);
 }
-if (!result.validLengths || !result.mixedCategories || !result.boundMainComments) {
+if (
+  !result.validLengths ||
+  !result.mixedCategories ||
+  !result.boundMainComments ||
+  !result.fantaBound ||
+  !result.fantaLineSeen
+) {
   throw new Error(`评论混抽结构异常：${JSON.stringify(result)}`);
 }
 if (!result.eventBindings.every(({ matched }) => matched)) {

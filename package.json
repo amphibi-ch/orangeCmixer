@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "verify:scoring": "tsx scripts/verify-scoring.mjs"
+    "verify:scoring": "node --import tsx scripts/verify-scoring.mjs",
+    "verify:achievements": "node --import tsx scripts/verify-achievements.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",

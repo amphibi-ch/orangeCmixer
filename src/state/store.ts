@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import type { Evaluation, Phase, Recipe, ResultType } from '../types';
 import { DEFAULT_RECIPE } from '../types';
 import { evaluateRecipe } from '../lib/scoring';
+import { detectAchievements } from '../lib/achievements';
+import type { Achievement } from '../lib/achievements';
 import {
   FAILURE_COMMENTS,
   SUCCESS_COMMENTS,
@@ -67,6 +69,7 @@ export interface Post {
   recipe: Recipe;
   comments: PostComment[];
   photoIssue: 'overexposed' | null;
+  achievements: Achievement[];
 }
 
 const pick = <T,>(arr: T[], n: number): T[] => {
@@ -99,6 +102,9 @@ export const detectFailureEvents = (recipe: Recipe, ev: Evaluation): FailureEven
   const liquidTotal =
     recipe.orangeJuice + recipe.espresso + recipe.syrup + recipe.water + recipe.sparkling;
 
+  if (recipe.orangeJuice >= 60 && recipe.sparkling >= 40 && recipe.espresso <= 5) {
+    events.push('fanta_sea');
+  }
   if (recipe.stirred) events.push('stirred_mud');
   if (recipe.pourSpeed === 'violent') events.push('violent_pour');
   if (recipe.ice < 20) events.push('no_ice');
@@ -130,6 +136,7 @@ export const detectFailureEvents = (recipe: Recipe, ev: Evaluation): FailureEven
 };
 
 const FAILURE_EVENT_PRIORITY: FailureEvent[] = [
+  'fanta_sea',
   'overflow',
   'soda_volcano',
   'stirred_mud',
@@ -360,6 +367,7 @@ export const useStore = create<Store>((set, get) => ({
     const ev = s.evaluation;
     const photoIssue = s.photo.exposure >= 1.55 ? 'overexposed' : null;
     const comments = buildComments(ev, photoIssue, s.recipe);
+    const achievements = detectAchievements(s.recipe, s.photo, ev);
     const titles = photoIssue
       ? OVEREXPOSED_TITLES
       : ev.result === 'success'
@@ -375,6 +383,7 @@ export const useStore = create<Store>((set, get) => ({
       recipe: { ...s.recipe },
       comments,
       photoIssue,
+      achievements,
     };
     set({ post, phase: 'sending', visibleComments: 0 });
   },
