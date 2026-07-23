@@ -185,6 +185,7 @@ export default function MixingUI() {
   const evaluation = useStore((s) => s.evaluation);
   const locked = useStore((s) => s.locked);
   const helpOpen = useStore((s) => s.helpOpen);
+  const achievementProgress = useStore((s) => s.achievementProgress);
   const { set, setPouring, reset, randomChaos, serve, toggleHelp } = useStore.getState();
   const pourTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -206,12 +207,28 @@ export default function MixingUI() {
     }
   };
 
-  const empty = recipe.orangeJuice + recipe.espresso + recipe.water + recipe.sparkling === 0;
+  const empty =
+    recipe.orangeJuice +
+      recipe.espresso +
+      recipe.syrup +
+      recipe.water +
+      recipe.sparkling ===
+    0;
+  const airServeUnlocked = Boolean(achievementProgress.unlocked.air_serve);
+  const emptyAttempt = achievementProgress.emptyServeAttempts;
+  const campCopy =
+    empty && !airServeUnlocked && emptyAttempt > 0
+      ? emptyAttempt === 9
+        ? '第九次。再按一下，系统可能会先疯。'
+        : `空杯 SERVE：${emptyAttempt}/10。你是真的很坚持。`
+      : empty && airServeUnlocked
+        ? '空气特调已获准出场。制度性崩坏，但恭喜。'
+        : campLine(recipe, evaluation);
 
   return (
     <div className="mixing-ui">
       <div className="mixing-head">
-        <div className="camp-line">{campLine(recipe, evaluation)}</div>
+        <div className="camp-line">{campCopy}</div>
         <div className="help-control">
           <button
             className={`help-trigger ${helpOpen ? 'on' : ''}`}
@@ -283,7 +300,12 @@ export default function MixingUI() {
         <button className="btn chaos" onClick={randomChaos} disabled={locked}>
           RANDOM CHAOS
         </button>
-        <button className="btn serve" onClick={serve} disabled={locked || empty} title={empty ? '杯子里还是空的' : ''}>
+        <button
+          className="btn serve"
+          onClick={serve}
+          disabled={locked}
+          title={empty && !airServeUnlocked ? `空杯尝试 ${emptyAttempt}/10` : ''}
+        >
           SERVE →
         </button>
       </div>

@@ -1,6 +1,14 @@
-import { detectAchievements, LIGHTEST_PHOTO_BG } from '../src/lib/achievements.ts';
+import {
+  ALL_ENDINGS,
+  DEFAULT_ACHIEVEMENT_PROGRESS,
+  detectAchievements,
+  detectMilestoneAchievements,
+  LIGHTEST_PHOTO_BG,
+  unlockAchievements,
+} from '../src/lib/achievements.ts';
 import { evaluateRecipe } from '../src/lib/scoring.ts';
 import { DEFAULT_RECIPE } from '../src/types.ts';
+import { useStore } from '../src/state/store.ts';
 
 const photo = { exposure: 1, bg: '#2a1608' };
 
@@ -46,7 +54,7 @@ const scenarios = [
       pourSpeed: 'slow',
     },
     photo,
-    expected: ['no_notes'],
+    expected: ['perfect_serve'],
   },
   {
     name: '成就可以叠加',
@@ -80,4 +88,38 @@ for (const scenario of scenarios) {
 }
 
 console.log(`\n${pass}/${scenarios.length} 通过`);
-process.exit(pass === scenarios.length ? 0 : 1);
+
+const endingProgress = {
+  ...DEFAULT_ACHIEVEMENT_PROGRESS,
+  endings: [...ALL_ENDINGS],
+};
+const endingAchievement = detectMilestoneAchievements(endingProgress);
+const firstUnlock = unlockAchievements(endingProgress, endingAchievement, '2026-01-01T00:00:00.000Z');
+const secondUnlock = unlockAchievements(firstUnlock.progress, endingAchievement);
+const milestoneOk =
+  firstUnlock.newlyUnlocked.some(({ id }) => id === 'all_endings') &&
+  secondUnlock.newlyUnlocked.length === 0;
+console.log(`${milestoneOk ? 'PASS' : 'FAIL'}  全结局里程碑只解锁一次`);
+
+useStore.setState({
+  phase: 'mixing',
+  locked: false,
+  recipe: { ...DEFAULT_RECIPE },
+  achievementProgress: { ...DEFAULT_ACHIEVEMENT_PROGRESS, unlocked: {}, endings: [] },
+  achievementQueue: [],
+});
+for (let attempt = 1; attempt <= 9; attempt += 1) {
+  useStore.getState().serve();
+}
+const blockedNineTimes =
+  useStore.getState().phase === 'mixing' &&
+  useStore.getState().achievementProgress.emptyServeAttempts === 9;
+useStore.getState().serve();
+const airServeUnlocked =
+  useStore.getState().phase === 'serving' &&
+  Boolean(useStore.getState().achievementProgress.unlocked.air_serve) &&
+  useStore.getState().achievementQueue.some(({ id }) => id === 'air_serve');
+const airServeOk = blockedNineTimes && airServeUnlocked;
+console.log(`${airServeOk ? 'PASS' : 'FAIL'}  第 10 次空杯 SERVE 解锁发布能力`);
+
+process.exit(pass === scenarios.length && milestoneOk && airServeOk ? 0 : 1);

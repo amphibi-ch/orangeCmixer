@@ -2,8 +2,14 @@ import { create } from 'zustand';
 import type { Evaluation, Phase, Recipe, ResultType } from '../types';
 import { DEFAULT_RECIPE } from '../types';
 import { evaluateRecipe } from '../lib/scoring';
-import { detectAchievements } from '../lib/achievements';
-import type { Achievement } from '../lib/achievements';
+import {
+  ACHIEVEMENT_CATALOG,
+  DEFAULT_ACHIEVEMENT_PROGRESS,
+  detectMilestoneAchievements,
+  detectMixAchievements,
+  unlockAchievements,
+} from '../lib/achievements';
+import type { Achievement, AchievementId, AchievementProgress } from '../lib/achievements';
 import {
   FAILURE_COMMENTS,
   SUCCESS_COMMENTS,
@@ -69,8 +75,56 @@ export interface Post {
   recipe: Recipe;
   comments: PostComment[];
   photoIssue: 'overexposed' | null;
-  achievements: Achievement[];
 }
+
+const ACHIEVEMENT_STORAGE_KEY = 'cmix-achievements-v1';
+
+const loadAchievementProgress = (): AchievementProgress => {
+  if (typeof window === 'undefined') return { ...DEFAULT_ACHIEVEMENT_PROGRESS };
+  try {
+    const raw = window.localStorage.getItem(ACHIEVEMENT_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_ACHIEVEMENT_PROGRESS };
+    const saved = JSON.parse(raw) as Partial<AchievementProgress>;
+    const validIds = new Set<AchievementId>(
+      ACHIEVEMENT_CATALOG.map((achievement) => achievement.id),
+    );
+    const validEndings = new Set<ResultType>([
+      'success',
+      'muddy_layer',
+      'sour_bitter',
+      'too_sweet',
+      'watery',
+      'burnt_medicine',
+      'pulp_aquarium',
+      'bubble_chaos',
+      'pretty_but_bad',
+      'coffee_overload',
+      'orange_overload',
+    ]);
+    const unlocked = Object.fromEntries(
+      Object.entries(saved.unlocked ?? {}).filter(
+        ([id, date]) => validIds.has(id as AchievementId) && typeof date === 'string',
+      ),
+    ) as AchievementProgress['unlocked'];
+    return {
+      unlocked,
+      endings: [...new Set((saved.endings ?? []).filter((ending) => validEndings.has(ending)))],
+      emptyServeAttempts: Math.max(0, Math.min(10, Number(saved.emptyServeAttempts) || 0)),
+      totalPosts: Math.max(0, Number(saved.totalPosts) || 0),
+    };
+  } catch {
+    return { ...DEFAULT_ACHIEVEMENT_PROGRESS };
+  }
+};
+
+const saveAchievementProgress = (progress: AchievementProgress) => {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(ACHIEVEMENT_STORAGE_KEY, JSON.stringify(progress));
+  } catch {
+    // 隐私模式或存储空间不足时不阻断游戏流程。
+  }
+};
 
 const pick = <T,>(arr: T[], n: number): T[] => {
   const copy = [...arr];
@@ -290,6 +344,8 @@ interface Store {
   post: Post | null;
   visibleComments: number;
   helpOpen: boolean;
+  achievementProgress: AchievementProgress;
+  achievementQueue: Achievement[];
 
   set: (patch: Partial<Recipe>) => void;
   setPouring: (k: string | null) => void;
@@ -308,7 +364,10 @@ interface Store {
   remix: () => void;
   finishRemix: () => void;
   startShutter: () => void;
+  dismissAchievement: () => void;
 }
+
+const initialAchievementProgress = loadAchievementProgress();
 
 export const useStore = create<Store>((set, get) => ({
   phase: 'mixing',
@@ -324,6 +383,8 @@ export const useStore = create<Store>((set, get) => ({
   post: null,
   visibleComments: 0,
   helpOpen: false,
+  achievementProgress: initialAchievementProgress,
+  achievementQueue: [],
 
   set: (patch) =>
     set((s) => {
@@ -350,6 +411,34 @@ export const useStore = create<Store>((set, get) => ({
   serve: () => {
     const s = get();
     if (s.locked || s.phase !== 'mixing') return;
+    const liquidTotal =
+      s.recipe.orangeJuice +
+      s.recipe.espresso +
+      s.recipe.syrup +
+      s.recipe.water +
+      s.recipe.sparkling;
+    const isEmpty = liquidTotal === 0;
+
+    if (isEmpty && !s.achievementProgress.unlocked.air_serve) {
+      const attemptedProgress = {
+        ...s.achievementProgress,
+        emptyServeAttempts: Math.min(10, s.achievementProgress.emptyServeAttempts + 1),
+      };
+      const unlocked = unlockAchievements(
+        attemptedProgress,
+        detectMilestoneAchievements(attemptedProgress),
+      );
+      saveAchievementProgress(unlocked.progress);
+      const canServeAir = Boolean(unlocked.progress.unlocked.air_serve);
+      set({
+        achievementProgress: unlocked.progress,
+        achievementQueue: [...s.achievementQueue, ...unlocked.newlyUnlocked],
+        ...(canServeAir
+          ? { phase: 'serving' as const, locked: true, helpOpen: false }
+          : {}),
+      });
+      return;
+    }
     set({ phase: 'serving', locked: true, helpOpen: false });
   },
   enterPhoto: () => set({ phase: 'photo', locked: false }),
@@ -367,7 +456,16 @@ export const useStore = create<Store>((set, get) => ({
     const ev = s.evaluation;
     const photoIssue = s.photo.exposure >= 1.55 ? 'overexposed' : null;
     const comments = buildComments(ev, photoIssue, s.recipe);
-    const achievements = detectAchievements(s.recipe, s.photo, ev);
+    const progressWithEnding: AchievementProgress = {
+      ...s.achievementProgress,
+      endings: [...new Set([...s.achievementProgress.endings, ev.result])],
+      totalPosts: s.achievementProgress.totalPosts + 1,
+    };
+    const unlocked = unlockAchievements(progressWithEnding, [
+      ...detectMixAchievements(s.recipe, s.photo, ev),
+      ...detectMilestoneAchievements(progressWithEnding),
+    ]);
+    saveAchievementProgress(unlocked.progress);
     const titles = photoIssue
       ? OVEREXPOSED_TITLES
       : ev.result === 'success'
@@ -383,9 +481,14 @@ export const useStore = create<Store>((set, get) => ({
       recipe: { ...s.recipe },
       comments,
       photoIssue,
-      achievements,
     };
-    set({ post, phase: 'sending', visibleComments: 0 });
+    set({
+      post,
+      phase: 'sending',
+      visibleComments: 0,
+      achievementProgress: unlocked.progress,
+      achievementQueue: [...s.achievementQueue, ...unlocked.newlyUnlocked],
+    });
   },
 
   sendingDone: () => set({ phase: 'posting' }),
@@ -412,4 +515,7 @@ export const useStore = create<Store>((set, get) => ({
       photo: { ...DEFAULT_PHOTO },
       helpOpen: false,
     }),
+
+  dismissAchievement: () =>
+    set((s) => ({ achievementQueue: s.achievementQueue.slice(1) })),
 }));

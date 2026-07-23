@@ -74,25 +74,6 @@ export default function SNSPost() {
             <p className="sns-recipe">{summary.join(' · ')}</p>
           </div>
 
-          {post.achievements.length > 0 && (
-            <section className="achievement-list" aria-label="本次解锁成就">
-              {post.achievements.map((achievement, index) => (
-                <div
-                  key={achievement.id}
-                  className={`achievement-card achievement-${achievement.tone}`}
-                  style={{ animationDelay: `${160 + index * 90}ms` }}
-                >
-                  <span className="achievement-mark" aria-hidden>◆</span>
-                  <div>
-                    <span className="achievement-kicker">ACHIEVEMENT UNLOCKED</span>
-                    <b>{achievement.name}</b>
-                    <small>{achievement.description}</small>
-                  </div>
-                </div>
-              ))}
-            </section>
-          )}
-
           <div className="sns-comments">
             {post.comments.slice(0, visible).map((c, i) => (
               <div key={`${c.username}-${i}`} className={`comment-thread ${c.reply ? 'has-reply' : ''}`}>
