@@ -24,6 +24,19 @@ await page.goto(BASE, { waitUntil: 'networkidle0', timeout: 30000 });
 await page.waitForFunction(() => window.__cmix, { timeout: 15000 });
 await sleep(1200);
 
+const helpInitial = await page.evaluate(() => ({
+  trigger: document.querySelector('.help-trigger')?.textContent?.trim(),
+  popover: document.querySelector('.help-popover'),
+}));
+if (helpInitial.trigger !== '?' || helpInitial.popover) {
+  throw new Error('流程帮助初始状态异常');
+}
+await page.click('.help-trigger');
+const helpText = await page.$eval('.help-popover', (el) => el.textContent?.replace(/\s+/g, ' ').trim());
+if (helpText !== '调配 → 拍照 → 发布') throw new Error(`流程帮助文案异常：${helpText}`);
+await page.click('.help-trigger');
+console.log('极简流程帮助 ✓');
+
 await page.evaluate(() => window.__cmix.getState().dismissHint());
 await page.evaluate(() =>
   window.__cmix.getState().set({

@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { useStore } from '../state/store';
-import { LIMITS, type Recipe } from '../types';
+import { LIMITS, type Evaluation, type Recipe } from '../types';
 import { playPour, playIce, playFizz } from '../lib/sound';
 
 type LiquidKey = 'orangeJuice' | 'espresso' | 'syrup' | 'water' | 'sparkling';
@@ -38,24 +38,154 @@ function Seg<T extends string>({
   );
 }
 
-function campLine(r: Recipe, layer: number, flavor: number): string {
-  if (r.syrup > 15) return 'Girl，先放下那瓶糖浆。';
-  if (r.espresso > 60) return '咖啡倒这么多，是有心事？';
-  if (r.stirred) return 'Are we layering or are we panicking?';
-  if (r.pourSpeed === 'violent' && r.espresso > 0) return '慢一点，咖啡不是你的仇人。';
-  if (r.sparkling > 120) return '气泡在杯子里开股东大会了。';
-  if (r.orangeJuice + r.espresso === 0) return '空杯状态。先倒点什么，diva。';
-  if (layer >= 70 && flavor >= 60) return '这杯目前情绪稳定。She might serve.';
-  if (layer < 40 && r.orangeJuice + r.espresso > 60) return '分层正在离家出走……';
-  return 'Coffee over ice. 开始调配。';
+const MIXING_TAUNTS = {
+  empty: [
+    '杯子还空着，灵感也堵车了？',
+    '盯着空杯不会自动长出橙C。',
+    '台子都开了，你倒是倒点什么。',
+    '空杯很 clean，作品很 absent。',
+  ],
+  overflow: [
+    '杯沿已经说够了，你还在加。',
+    '桌子也想喝一口？倒这么满。',
+    '量杯被你当都市传说了。',
+    '再倒一滴，抹布就是下一位主角。',
+  ],
+  syrup: [
+    'Babe，糖浆不是免单区。',
+    '甜度已经拿到绝对控股。',
+    '牙医刚关注了这杯。',
+    '糖浆放下。慢慢后退。',
+    '这还是咖啡吗，还是液体糖葫芦？',
+  ],
+  soda: [
+    '气泡已经比评论区先炸了。',
+    'Bruh，杯口快进入喷发阶段。',
+    '你调的是橙C，还是桌面喷泉？',
+    '这杯需要盖子，也需要冷静。',
+  ],
+  burnt: [
+    '深烘再过萃，豆子欠你什么？',
+    '闻到一股咖啡机的求救信号。',
+    '苦味已经开始按疗程收费了。',
+    '萃取键松开吧，它不会招供的。',
+  ],
+  stirred: [
+    '分层刚站稳，你一棍给它搅没了。',
+    'Are we layering or are we panicking?',
+    '这一下搅得很均匀，也很遗憾。',
+    '层次感：已读，不回。',
+  ],
+  violent: [
+    '慢一点，咖啡不是你的仇人。',
+    '这个水流是在报复杯子吗？',
+    '倒得很猛，分层走得很安详。',
+    '调饮料，不是给液体做坠落测试。',
+  ],
+  coffee: [
+    '咖啡倒这么多，是有心事？',
+    '橙汁的戏份快被你剪没了。',
+    '浓缩：这杯现在归我管。',
+    '一口提神，两口见祖宗。',
+    '橙C在哪？标题里吗？',
+  ],
+  orange: [
+    '这杯和美式的联系有点勉强。',
+    '咖啡只是来橙汁里盖了个章。',
+    '浓缩少得像付费彩蛋。',
+    '早餐橙汁完成度不错，美式呢？',
+  ],
+  water: [
+    '水已经发言太久了。',
+    '风味被你稀释到需要考古。',
+    'H₂O served，橙C友情出演。',
+    '这杯清爽得像忘了放味道。',
+  ],
+  pulp: [
+    '果肉再多一点，吸管要申请清障。',
+    '喝咖啡还附带咀嚼任务？',
+    '杯底生态系统逐渐完整。',
+    '这不是果肉感，这是果肉占领。',
+  ],
+  noIce: [
+    '一块冰都没有，拿信念托分层？',
+    '冰块缺席，咖啡直接自由落体。',
+    '无冰可以，漂亮分层不太可以。',
+    '杯里没有缓冲区，只有事故通道。',
+  ],
+  ice: [
+    '饮料是给冰块填缝的吗？',
+    '杯子挺满，液体没分到几个座位。',
+    '冰量很豪爽，橙C很象征性。',
+    '喝两口，剩下开始嚼。',
+  ],
+  acid: [
+    '酸橙配浅烘，你的牙同意了吗？',
+    '两种酸正面相撞，谁都没刹车。',
+    '醒是会醒，酸醒的。',
+    '这一杯喝完，五官自动集合。',
+  ],
+  stable: [
+    'Okay，暂时没有需要报警的地方。',
+    '目前还挺能打，别手欠。',
+    '这杯有点东西。保持住。',
+    'She might serve. 先别乱动。',
+  ],
+  muddy: [
+    '分层正在离家出走。',
+    '这个颜色开始回避镜头了。',
+    '咖啡和橙汁谈崩了，看得出来。',
+    '层次感没有，心理阴影有一点。',
+  ],
+  default: [
+    '比例还在观望，你最好也谨慎一点。',
+    '目前不好说，杯子表情挺复杂。',
+    '继续。它还没决定要不要翻车。',
+    'Coffee over ice. Drama pending.',
+  ],
+} as const;
+
+function tauntFrom(pool: readonly string[], r: Recipe): string {
+  const seed =
+    Math.floor(r.orangeJuice / 25) * 3 +
+    Math.floor(r.espresso / 10) * 5 +
+    Math.floor(r.syrup / 3) * 7 +
+    Math.floor(r.water / 20) * 11 +
+    Math.floor(r.sparkling / 25) * 13 +
+    Math.floor(r.ice / 20) * 17;
+  return pool[Math.abs(seed) % pool.length];
+}
+
+function campLine(r: Recipe, ev: Evaluation): string {
+  const liquid = r.orangeJuice + r.espresso + r.syrup + r.water + r.sparkling;
+  let pool: readonly string[] = MIXING_TAUNTS.default;
+
+  if (liquid === 0) pool = MIXING_TAUNTS.empty;
+  else if (liquid > 360) pool = MIXING_TAUNTS.overflow;
+  else if (r.syrup > 15) pool = MIXING_TAUNTS.syrup;
+  else if (r.sparkling > 120) pool = MIXING_TAUNTS.soda;
+  else if (r.roast === 'dark' && r.extraction === 'over') pool = MIXING_TAUNTS.burnt;
+  else if (r.stirred) pool = MIXING_TAUNTS.stirred;
+  else if (r.pourSpeed === 'violent' && liquid > 0) pool = MIXING_TAUNTS.violent;
+  else if (r.espresso > 65 || (r.orangeJuice > 0 && r.espresso / r.orangeJuice > 0.7)) pool = MIXING_TAUNTS.coffee;
+  else if (r.orangeJuice > 200 || (r.orangeJuice > 150 && r.espresso < 20)) pool = MIXING_TAUNTS.orange;
+  else if (r.water >= 80 || ev.dilution > 45) pool = MIXING_TAUNTS.water;
+  else if (r.pulp === 'lots') pool = MIXING_TAUNTS.pulp;
+  else if (r.ice < 20 && liquid > 60) pool = MIXING_TAUNTS.noIce;
+  else if (r.ice >= 90) pool = MIXING_TAUNTS.ice;
+  else if (r.orangeType === 'sour' && r.roast === 'light' && r.syrup < 3) pool = MIXING_TAUNTS.acid;
+  else if (ev.layerScore >= 70 && ev.flavorScore >= 60) pool = MIXING_TAUNTS.stable;
+  else if (ev.layerScore < 40 && liquid > 60) pool = MIXING_TAUNTS.muddy;
+
+  return tauntFrom(pool, r);
 }
 
 export default function MixingUI() {
   const recipe = useStore((s) => s.recipe);
   const evaluation = useStore((s) => s.evaluation);
   const locked = useStore((s) => s.locked);
-  const hint = useStore((s) => s.hint);
-  const { set, setPouring, reset, randomChaos, serve, dismissHint } = useStore.getState();
+  const helpOpen = useStore((s) => s.helpOpen);
+  const { set, setPouring, reset, randomChaos, serve, toggleHelp } = useStore.getState();
   const pourTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const onLiquid = (key: LiquidKey, v: number) => {
@@ -80,14 +210,25 @@ export default function MixingUI() {
 
   return (
     <div className="mixing-ui">
-      {hint && (
-        <button className="hint-card" onClick={dismissHint}>
-          <strong>怎么玩：</strong>拖动滑杆倒料 → 看流体现场发挥 → <b>SERVE</b> 去拍照 → 发到 C-GRAM 看评论区发疯。
-          <span className="hint-close">知道了 ✕</span>
-        </button>
-      )}
-
-      <div className="camp-line">{campLine(recipe, evaluation.layerScore, evaluation.flavorScore)}</div>
+      <div className="mixing-head">
+        <div className="camp-line">{campLine(recipe, evaluation)}</div>
+        <div className="help-control">
+          <button
+            className={`help-trigger ${helpOpen ? 'on' : ''}`}
+            onClick={toggleHelp}
+            aria-label={helpOpen ? '收起流程说明' : '查看流程说明'}
+            aria-expanded={helpOpen}
+            aria-controls="mix-help"
+          >
+            ?
+          </button>
+          {helpOpen && (
+            <div id="mix-help" className="help-popover" role="status">
+              调配 <span>→</span> 拍照 <span>→</span> 发布
+            </div>
+          )}
+        </div>
+      </div>
 
       <div className="controls-panel">
         <div className="sliders">

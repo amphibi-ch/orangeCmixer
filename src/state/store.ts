@@ -282,11 +282,13 @@ interface Store {
   photo: PhotoControls;
   post: Post | null;
   visibleComments: number;
-  hint: boolean; // 首开引导
+  helpOpen: boolean;
 
   set: (patch: Partial<Recipe>) => void;
   setPouring: (k: string | null) => void;
   toggleMute: () => void;
+  toggleHelp: () => void;
+  /** @deprecated 兼容现有验收脚本 */
   dismissHint: () => void;
   reset: () => void;
   randomChaos: () => void;
@@ -314,7 +316,7 @@ export const useStore = create<Store>((set, get) => ({
   photo: { ...DEFAULT_PHOTO },
   post: null,
   visibleComments: 0,
-  hint: true,
+  helpOpen: false,
 
   set: (patch) =>
     set((s) => {
@@ -323,7 +325,8 @@ export const useStore = create<Store>((set, get) => ({
     }),
   setPouring: (k) => set({ pouring: k }),
   toggleMute: () => set((s) => ({ muted: !s.muted })),
-  dismissHint: () => set({ hint: false }),
+  toggleHelp: () => set((s) => ({ helpOpen: !s.helpOpen })),
+  dismissHint: () => set({ helpOpen: false }),
 
   reset: () =>
     set({
@@ -340,7 +343,7 @@ export const useStore = create<Store>((set, get) => ({
   serve: () => {
     const s = get();
     if (s.locked || s.phase !== 'mixing') return;
-    set({ phase: 'serving', locked: true });
+    set({ phase: 'serving', locked: true, helpOpen: false });
   },
   enterPhoto: () => set({ phase: 'photo', locked: false }),
 
@@ -398,5 +401,6 @@ export const useStore = create<Store>((set, get) => ({
       evaluation: evaluateRecipe(DEFAULT_RECIPE),
       pouring: null,
       photo: { ...DEFAULT_PHOTO },
+      helpOpen: false,
     }),
 }));
